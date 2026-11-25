@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// HaulDirect (hauldirect-16e5a): Firestore is closed to every browser and app client.
+// Public transport requests are written, and operators read them, only through the HaulDirect Web
+// server (/api/requests), which uses the project's service account. Service accounts bypass these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

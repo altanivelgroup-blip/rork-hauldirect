@@ -1,4 +1,5 @@
 {
+  "$schema": "https://rork.com/schema/rork.json",
   "apps": [
     {
       "name": "HaulDirect",
@@ -7,7 +8,11 @@
       "settings": {
         "swiftSibling": false
       }
+    },
+    {
+      "name": "HaulDirect Web",
+      "path": "web-hauldirect",
+      "framework": "web"
     }
-  ],
-  "$schema": "https://rork.com/schema/rork.json"
+  ]
 }
