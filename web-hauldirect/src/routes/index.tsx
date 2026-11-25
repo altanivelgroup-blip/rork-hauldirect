@@ -8,6 +8,7 @@ import {
   Car,
   CheckCircle2,
   FlaskConical,
+  KeyRound,
   Loader2,
   Lock,
   MapPin,
@@ -73,9 +74,6 @@ function RequestTransportPage() {
             <p className="flex items-center gap-1.5">
               <Lock className="size-3.5" /> Your details are used only to arrange this transport.
             </p>
-            <Link to="/operator" className="font-semibold text-[#C7CCD3]/60 underline-offset-4 hover:underline">
-              Operator sign-in
-            </Link>
           </footer>
         </main>
       </div>
@@ -95,7 +93,16 @@ function Hero() {
       <div className="absolute inset-0 bg-gradient-to-b from-[#0A0C10]/75 via-[#0A0C10]/10 to-[#0A0C10]" />
       <div className="absolute inset-0 bg-[radial-gradient(120%_60%_at_50%_0%,rgba(15,26,43,0.85),transparent_70%)]" />
       <div className="relative flex h-full flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 lg:p-10">
-        <Wordmark size="md" className="animate-rise" />
+        <div className="flex items-center justify-between gap-3">
+          <Wordmark size="md" className="animate-rise" />
+          {/* A plain link outside the form: it navigates away without validating or sending anything. */}
+          <Link
+            to="/operator/sign-in"
+            className="animate-rise flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#C9A24B]/50 bg-[#0A0C10]/60 px-3.5 text-[13px] font-semibold text-[#E8C979] backdrop-blur-md transition-transform hover:border-[#E8C979] active:scale-95 sm:px-4 sm:text-[14px]"
+          >
+            <KeyRound className="size-4" aria-hidden /> Operator Sign In
+          </Link>
+        </div>
         <div className="mt-auto pb-28 lg:pb-4">
           <p className="animate-rise text-[12px] font-semibold tracking-[0.28em] text-[#E8C979] [animation-delay:80ms]">
             REQUEST TRANSPORT

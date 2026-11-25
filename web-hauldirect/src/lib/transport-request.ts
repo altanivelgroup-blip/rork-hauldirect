@@ -80,7 +80,18 @@ export type TransportRequestRecord = {
   contactPhone: string;
   contactEmail: string;
   createdAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
 };
+
+// Request lifecycle. A customer's request starts as "new"; an operator confirms or declines it.
+// Driver offers and assignments come later, on top of "confirmed".
+export const REQUEST_DECISIONS = ["confirmed", "declined"] as const;
+export type RequestDecision = (typeof REQUEST_DECISIONS)[number];
+
+export type DecisionResponse =
+  | { ok: true; id: string; status: RequestDecision; decidedAt: string; decidedBy: string }
+  | { ok: false; error: string; code?: string; status?: string };
 
 export type SubmitResponse =
   | { ok: true; mode: "live" | "demo"; reference: string }

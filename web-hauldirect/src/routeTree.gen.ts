@@ -10,23 +10,21 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as OperatorRouteImport } from './routes/operator'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiRequestStatusRouteImport } from './routes/api/request-status'
 import { Route as ApiRequestsRouteImport } from './routes/api/requests'
+import { Route as OperatorIndexRouteImport } from './routes/operator/index'
+import { Route as OperatorSignInRouteImport } from './routes/operator/sign-in'
+import { Route as ApiOperatorMeRouteImport } from './routes/api/operator/me'
 import { Route as ApiVinVinRouteImport } from './routes/api/vin/$vin'
 import { Route as ApiZipZipRouteImport } from './routes/api/zip/$zip'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OperatorRoute = OperatorRouteImport.update({
-  id: '/operator',
-  path: '/operator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -49,9 +47,29 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRequestStatusRoute = ApiRequestStatusRouteImport.update({
+  id: '/api/request-status',
+  path: '/api/request-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRequestsRoute = ApiRequestsRouteImport.update({
   id: '/api/requests',
   path: '/api/requests',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperatorIndexRoute = OperatorIndexRouteImport.update({
+  id: '/operator/',
+  path: '/operator/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperatorSignInRoute = OperatorSignInRouteImport.update({
+  id: '/operator/sign-in',
+  path: '/operator/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOperatorMeRoute = ApiOperatorMeRouteImport.update({
+  id: '/api/operator/me',
+  path: '/api/operator/me',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVinVinRoute = ApiVinVinRouteImport.update({
@@ -67,35 +85,44 @@ const ApiZipZipRoute = ApiZipZipRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/operator': typeof OperatorRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/config': typeof ApiConfigRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/operator/sign-in': typeof OperatorSignInRoute
+  '/operator/': typeof OperatorIndexRoute
+  '/api/operator/me': typeof ApiOperatorMeRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/operator': typeof OperatorRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/config': typeof ApiConfigRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/operator/sign-in': typeof OperatorSignInRoute
+  '/operator': typeof OperatorIndexRoute
+  '/api/operator/me': typeof ApiOperatorMeRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/operator': typeof OperatorRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/config': typeof ApiConfigRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/operator/sign-in': typeof OperatorSignInRoute
+  '/operator/': typeof OperatorIndexRoute
+  '/api/operator/me': typeof ApiOperatorMeRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
 }
@@ -103,46 +130,58 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/operator'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/config'
     | '/api/health'
+    | '/api/request-status'
     | '/api/requests'
+    | '/operator/sign-in'
+    | '/operator/'
+    | '/api/operator/me'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/operator'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/config'
     | '/api/health'
+    | '/api/request-status'
     | '/api/requests'
+    | '/operator/sign-in'
+    | '/operator'
+    | '/api/operator/me'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
   id:
     | '__root__'
     | '/'
-    | '/operator'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/config'
     | '/api/health'
+    | '/api/request-status'
     | '/api/requests'
+    | '/operator/sign-in'
+    | '/operator/'
+    | '/api/operator/me'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  OperatorRoute: typeof OperatorRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiConfigRoute: typeof ApiConfigRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiRequestStatusRoute: typeof ApiRequestStatusRoute
   ApiRequestsRoute: typeof ApiRequestsRoute
+  OperatorSignInRoute: typeof OperatorSignInRoute
+  OperatorIndexRoute: typeof OperatorIndexRoute
+  ApiOperatorMeRoute: typeof ApiOperatorMeRoute
   ApiVinVinRoute: typeof ApiVinVinRoute
   ApiZipZipRoute: typeof ApiZipZipRoute
 }
@@ -154,13 +193,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/operator': {
-      id: '/operator'
-      path: '/operator'
-      fullPath: '/operator'
-      preLoaderRoute: typeof OperatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -191,11 +223,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/request-status': {
+      id: '/api/request-status'
+      path: '/api/request-status'
+      fullPath: '/api/request-status'
+      preLoaderRoute: typeof ApiRequestStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/requests': {
       id: '/api/requests'
       path: '/api/requests'
       fullPath: '/api/requests'
       preLoaderRoute: typeof ApiRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operator/': {
+      id: '/operator/'
+      path: '/operator'
+      fullPath: '/operator/'
+      preLoaderRoute: typeof OperatorIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operator/sign-in': {
+      id: '/operator/sign-in'
+      path: '/operator/sign-in'
+      fullPath: '/operator/sign-in'
+      preLoaderRoute: typeof OperatorSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/operator/me': {
+      id: '/api/operator/me'
+      path: '/api/operator/me'
+      fullPath: '/api/operator/me'
+      preLoaderRoute: typeof ApiOperatorMeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/vin/$vin': {
@@ -217,12 +277,15 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  OperatorRoute: OperatorRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiConfigRoute: ApiConfigRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiRequestStatusRoute: ApiRequestStatusRoute,
   ApiRequestsRoute: ApiRequestsRoute,
+  OperatorSignInRoute: OperatorSignInRoute,
+  OperatorIndexRoute: OperatorIndexRoute,
+  ApiOperatorMeRoute: ApiOperatorMeRoute,
   ApiVinVinRoute: ApiVinVinRoute,
   ApiZipZipRoute: ApiZipZipRoute,
 }

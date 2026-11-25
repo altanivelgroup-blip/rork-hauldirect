@@ -162,7 +162,7 @@ function fromValue(value: unknown): string | number | null {
 
 const documentsUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
-export type NewTransportRequest = Omit<TransportRequestRecord, "id" | "createdAt">;
+export type NewTransportRequest = Omit<TransportRequestRecord, "id" | "createdAt" | "decidedAt" | "decidedBy">;
 
 export async function createTransportRequest(account: ServiceAccount, data: NewTransportRequest): Promise<string> {
   const token = await accessToken(account);
@@ -227,8 +227,57 @@ export async function listTransportRequests(account: ServiceAccount, limit = 200
         contactPhone: s("contactPhone"),
         contactEmail: s("contactEmail"),
         createdAt: s("createdAt"),
+        decidedAt: nullable("decidedAt"),
+        decidedBy: nullable("decidedBy"),
       };
     });
+}
+
+// Reads one request's status and its last update time, or null when it does not exist.
+export async function getTransportRequestStatus(
+  account: ServiceAccount,
+  id: string,
+): Promise<{ status: string; updateTime: string } | null> {
+  const token = await accessToken(account);
+  const response = await fetch(
+    `${documentsUrl}/${COLLECTION}/${encodeURIComponent(id)}?mask.fieldPaths=status`,
+    { headers: { authorization: `Bearer ${token}` } },
+  );
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Firestore read failed (${response.status}): ${await response.text()}`);
+  const doc = (await response.json()) as { fields?: Record<string, unknown>; updateTime: string };
+  const status = fromValue(doc.fields?.status);
+  return { status: typeof status === "string" && status !== "" ? status : "new", updateTime: doc.updateTime };
+}
+
+// Sets a request's status, only if nobody changed the document since `updateTime` (no lost decisions).
+// Returns false when another operator got there first.
+export async function setTransportRequestStatus(
+  account: ServiceAccount,
+  id: string,
+  status: string,
+  decidedBy: string,
+  updateTime: string,
+): Promise<{ ok: true; decidedAt: string } | { ok: false }> {
+  const token = await accessToken(account);
+  const decidedAt = new Date();
+  const params = new URLSearchParams();
+  for (const field of ["status", "decidedAt", "decidedBy"]) params.append("updateMask.fieldPaths", field);
+  params.set("currentDocument.updateTime", updateTime);
+  const response = await fetch(`${documentsUrl}/${COLLECTION}/${encodeURIComponent(id)}?${params}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      fields: { status: toValue(status), decidedAt: toValue(decidedAt), decidedBy: toValue(decidedBy) },
+    }),
+  });
+  if (response.status === 400 || response.status === 409 || response.status === 412) {
+    const text = await response.text();
+    if (/FAILED_PRECONDITION|ABORTED|precondition/i.test(text)) return { ok: false };
+    throw new Error(`Firestore update failed (${response.status}): ${text}`);
+  }
+  if (!response.ok) throw new Error(`Firestore update failed (${response.status}): ${await response.text()}`);
+  return { ok: true, decidedAt: decidedAt.toISOString() };
 }
 
 // ---------- Firebase ID token verification (operators) ----------
@@ -249,11 +298,23 @@ async function securetokenKeys(): Promise<Jwk[]> {
 }
 
 export type VerifiedOperator = { uid: string; email: string };
+export type TokenCheck = { ok: true; operator: VerifiedOperator } | { ok: false; reason: string };
 
-// Returns the signed-in Firebase user of hauldirect-16e5a, or null when the token is missing, forged or expired.
-export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedOperator | null> {
+// Checks a Firebase ID token of hauldirect-16e5a. A rejection carries a short reason code (never token contents)
+// so a failed sign-in can be diagnosed.
+export async function checkFirebaseIdToken(idToken: string): Promise<TokenCheck> {
+  try {
+    return await checkToken(idToken);
+  } catch (error) {
+    console.error("token verification failed", error);
+    return { ok: false, reason: `verify_error:${error instanceof Error ? error.name : "unknown"}` };
+  }
+}
+
+async function checkToken(idToken: string): Promise<TokenCheck> {
+  const fail = (reason: string): TokenCheck => ({ ok: false, reason });
   const parts = idToken.split(".");
-  if (parts.length !== 3) return null;
+  if (parts.length !== 3) return fail("malformed");
   const [headerB64, payloadB64, signatureB64] = parts as [string, string, string];
   let header: { alg?: string; kid?: string };
   let payload: { aud?: string; iss?: string; exp?: number; iat?: number; sub?: string; email?: string };
@@ -261,27 +322,33 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedOp
     header = JSON.parse(new TextDecoder().decode(base64UrlDecode(headerB64)));
     payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
   } catch {
-    return null;
+    return fail("malformed");
   }
-  if (header.alg !== "RS256" || !header.kid) return null;
+  if (header.alg !== "RS256" || !header.kid) return fail("bad_alg");
 
   const now = Math.floor(Date.now() / 1000);
-  if (payload.aud !== FIREBASE_PROJECT_ID) return null;
-  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return null;
-  if (typeof payload.exp !== "number" || payload.exp < now) return null;
-  if (typeof payload.iat !== "number" || payload.iat > now + 300) return null;
-  if (!payload.sub || !payload.email) return null;
+  if (payload.aud !== FIREBASE_PROJECT_ID) return fail("wrong_project");
+  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return fail("wrong_issuer");
+  if (typeof payload.exp !== "number" || payload.exp < now) return fail("expired");
+  if (typeof payload.iat !== "number" || payload.iat > now + 300) return fail("issued_in_future");
+  if (!payload.sub) return fail("no_subject");
+  if (!payload.email) return fail("no_email");
 
   const jwk = (await securetokenKeys()).find((k) => k.kid === header.kid);
-  if (!jwk) return null;
-  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, [
-    "verify",
-  ]);
+  if (!jwk) return fail("unknown_key");
+  // Only the RSA members: some runtimes refuse extra JWK fields such as kid or use.
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
   const valid = await crypto.subtle.verify(
     "RSASSA-PKCS1-v1_5",
     key,
     base64UrlDecode(signatureB64),
     new TextEncoder().encode(`${headerB64}.${payloadB64}`),
   );
-  return valid ? { uid: payload.sub, email: payload.email.toLowerCase() } : null;
+  return valid ? { ok: true, operator: { uid: payload.sub, email: payload.email.toLowerCase() } } : fail("bad_signature");
 }

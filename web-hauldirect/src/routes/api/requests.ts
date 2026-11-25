@@ -2,13 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { digitsOnly, transportRequestSchema } from "@/lib/transport-request";
 import type { SubmitResponse } from "@/lib/transport-request";
-import {
-  createTransportRequest,
-  listTransportRequests,
-  operatorEmails,
-  serviceAccount,
-  verifyFirebaseIdToken,
-} from "@/server/firebase";
+import { createTransportRequest, listTransportRequests, serviceAccount } from "@/server/firebase";
+import { authorizeOperator } from "@/server/operator-auth";
 import { lookupZip } from "@/server/lookups";
 
 // POST /api/requests — the public Request Transport form (no login). The server validates the request and,
@@ -96,19 +91,9 @@ async function handlePost(request: Request): Promise<Response> {
 }
 
 async function handleGet(request: Request): Promise<Response> {
-  const token = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  if (!token) return json({ error: "Sign in to see transport requests." }, 401);
-
-  const operator = await verifyFirebaseIdToken(token).catch((error) => {
-    console.error("token verification failed", error);
-    return null;
-  });
-  if (!operator) return json({ error: "Your session expired. Sign in again." }, 401);
-
-  const allowed = operatorEmails();
-  if (!allowed.has(operator.email)) {
-    return json({ error: `${operator.email} is not on the HaulDirect operator list.`, code: "not_operator" }, 403);
-  }
+  const auth = await authorizeOperator(request);
+  if (!auth.ok) return auth.response;
+  const { operator } = auth;
 
   const account = serviceAccount();
   if (!account) {
