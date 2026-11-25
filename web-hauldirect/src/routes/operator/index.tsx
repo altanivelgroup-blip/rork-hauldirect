@@ -11,7 +11,6 @@ import {
   FlaskConical,
   Inbox,
   Loader2,
-  LogOut,
   Mail,
   Phone,
   RefreshCw,
@@ -21,7 +20,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, Card, Wordmark } from "@/components/hd/brand";
+import { Badge, Card } from "@/components/hd/brand";
+import { OperatorBar } from "@/components/hd/operator-chrome";
 import {
   ApiError,
   NotConnected,
@@ -175,22 +175,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
 
   return (
     <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-      <header className="flex items-center justify-between gap-3 py-2">
-        <Link to="/" aria-label="HaulDirect request form">
-          <Wordmark size="sm" />
-        </Link>
-        <div className="flex items-center gap-2">
-          <span className="hidden max-w-[220px] truncate text-[13px] text-[#F4F1EA]/55 sm:block">{email}</span>
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            aria-label="Sign out"
-            className="flex h-10 items-center gap-2 rounded-full border border-[#C9A24B]/30 bg-[#141A24] px-3.5 text-[13px] font-semibold text-[#C7CCD3] transition-transform active:scale-95"
-          >
-            <LogOut className="size-4" /> <span className="hidden sm:inline">Sign out</span>
-          </button>
-        </div>
-      </header>
+      <OperatorBar email={email} active="requests" onSignOut={() => void signOut()} />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -537,12 +522,23 @@ function RequestCard({
             </button>
           </div>
         ) : (
-          r.decidedBy && (
-            <p className="text-[12px] text-[#F4F1EA]/45">
-              {r.status === "confirmed" ? "Confirmed" : "Declined"} by {r.decidedBy}
-              {r.decidedAt ? ` · ${relativeTime(r.decidedAt)}` : ""}
-            </p>
-          )
+          <div>
+            {r.decidedBy && (
+              <p className="text-[12px] text-[#F4F1EA]/45">
+                {r.status === "confirmed" ? "Confirmed" : "Declined"} by {r.decidedBy}
+                {r.decidedAt ? ` · ${relativeTime(r.decidedAt)}` : ""}
+              </p>
+            )}
+            {r.status === "confirmed" && (
+              <Link
+                to="/operator/jobs/$id"
+                params={{ id: r.id }}
+                className="mt-3 flex h-11 items-center justify-center rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979]"
+              >
+                Dispatch
+              </Link>
+            )}
+          </div>
         )}
       </div>
     </li>

@@ -12,15 +12,37 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as ApiAvailabilityRouteImport } from './routes/api/availability'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
+import { Route as ApiFilesRouteImport } from './routes/api/files'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiRequestStatusRouteImport } from './routes/api/request-status'
 import { Route as ApiRequestsRouteImport } from './routes/api/requests'
+import { Route as DriverIndexRouteImport } from './routes/driver/index'
+import { Route as DriverOffersRouteImport } from './routes/driver/offers'
+import { Route as DriverProfileRouteImport } from './routes/driver/profile'
+import { Route as DriverScanRouteImport } from './routes/driver/scan'
+import { Route as DriverScheduleRouteImport } from './routes/driver/schedule'
+import { Route as DriverSignInRouteImport } from './routes/driver/sign-in'
+import { Route as DriverTransportsRouteImport } from './routes/driver/transports'
 import { Route as OperatorIndexRouteImport } from './routes/operator/index'
+import { Route as OperatorDriversRouteImport } from './routes/operator/drivers'
+import { Route as OperatorScheduleRouteImport } from './routes/operator/schedule'
 import { Route as OperatorSignInRouteImport } from './routes/operator/sign-in'
+import { Route as TrackTokenRouteImport } from './routes/track/$token'
+import { Route as ApiDriverBoardRouteImport } from './routes/api/driver/board'
+import { Route as ApiDriverInspectionRouteImport } from './routes/api/driver/inspection'
+import { Route as ApiDriverMeRouteImport } from './routes/api/driver/me'
+import { Route as ApiOperatorDriversRouteImport } from './routes/api/operator/drivers'
+import { Route as ApiOperatorJobsRouteImport } from './routes/api/operator/jobs'
 import { Route as ApiOperatorMeRouteImport } from './routes/api/operator/me'
+import { Route as ApiOperatorScheduleRouteImport } from './routes/api/operator/schedule'
+import { Route as ApiTrackTokenRouteImport } from './routes/api/track/$token'
 import { Route as ApiVinVinRouteImport } from './routes/api/vin/$vin'
 import { Route as ApiZipZipRouteImport } from './routes/api/zip/$zip'
+import { Route as DriverInspectIdRouteImport } from './routes/driver/inspect/$id'
+import { Route as DriverJobsIdRouteImport } from './routes/driver/jobs/$id'
+import { Route as OperatorJobsIdRouteImport } from './routes/operator/jobs/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,9 +59,19 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAvailabilityRoute = ApiAvailabilityRouteImport.update({
+  id: '/api/availability',
+  path: '/api/availability',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiConfigRoute = ApiConfigRouteImport.update({
   id: '/api/config',
   path: '/api/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFilesRoute = ApiFilesRouteImport.update({
+  id: '/api/files',
+  path: '/api/files',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -57,9 +89,54 @@ const ApiRequestsRoute = ApiRequestsRouteImport.update({
   path: '/api/requests',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DriverIndexRoute = DriverIndexRouteImport.update({
+  id: '/driver/',
+  path: '/driver/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverOffersRoute = DriverOffersRouteImport.update({
+  id: '/driver/offers',
+  path: '/driver/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverProfileRoute = DriverProfileRouteImport.update({
+  id: '/driver/profile',
+  path: '/driver/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverScanRoute = DriverScanRouteImport.update({
+  id: '/driver/scan',
+  path: '/driver/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverScheduleRoute = DriverScheduleRouteImport.update({
+  id: '/driver/schedule',
+  path: '/driver/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverSignInRoute = DriverSignInRouteImport.update({
+  id: '/driver/sign-in',
+  path: '/driver/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverTransportsRoute = DriverTransportsRouteImport.update({
+  id: '/driver/transports',
+  path: '/driver/transports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OperatorIndexRoute = OperatorIndexRouteImport.update({
   id: '/operator/',
   path: '/operator/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperatorDriversRoute = OperatorDriversRouteImport.update({
+  id: '/operator/drivers',
+  path: '/operator/drivers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperatorScheduleRoute = OperatorScheduleRouteImport.update({
+  id: '/operator/schedule',
+  path: '/operator/schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OperatorSignInRoute = OperatorSignInRouteImport.update({
@@ -67,9 +144,49 @@ const OperatorSignInRoute = OperatorSignInRouteImport.update({
   path: '/operator/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrackTokenRoute = TrackTokenRouteImport.update({
+  id: '/track/$token',
+  path: '/track/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDriverBoardRoute = ApiDriverBoardRouteImport.update({
+  id: '/api/driver/board',
+  path: '/api/driver/board',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDriverInspectionRoute = ApiDriverInspectionRouteImport.update({
+  id: '/api/driver/inspection',
+  path: '/api/driver/inspection',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDriverMeRoute = ApiDriverMeRouteImport.update({
+  id: '/api/driver/me',
+  path: '/api/driver/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOperatorDriversRoute = ApiOperatorDriversRouteImport.update({
+  id: '/api/operator/drivers',
+  path: '/api/operator/drivers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOperatorJobsRoute = ApiOperatorJobsRouteImport.update({
+  id: '/api/operator/jobs',
+  path: '/api/operator/jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOperatorMeRoute = ApiOperatorMeRouteImport.update({
   id: '/api/operator/me',
   path: '/api/operator/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOperatorScheduleRoute = ApiOperatorScheduleRouteImport.update({
+  id: '/api/operator/schedule',
+  path: '/api/operator/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrackTokenRoute = ApiTrackTokenRouteImport.update({
+  id: '/api/track/$token',
+  path: '/api/track/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVinVinRoute = ApiVinVinRouteImport.update({
@@ -82,49 +199,130 @@ const ApiZipZipRoute = ApiZipZipRouteImport.update({
   path: '/api/zip/$zip',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DriverInspectIdRoute = DriverInspectIdRouteImport.update({
+  id: '/driver/inspect/$id',
+  path: '/driver/inspect/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverJobsIdRoute = DriverJobsIdRouteImport.update({
+  id: '/driver/jobs/$id',
+  path: '/driver/jobs/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperatorJobsIdRoute = OperatorJobsIdRouteImport.update({
+  id: '/operator/jobs/$id',
+  path: '/operator/jobs/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/availability': typeof ApiAvailabilityRoute
   '/api/config': typeof ApiConfigRoute
+  '/api/files': typeof ApiFilesRoute
   '/api/health': typeof ApiHealthRoute
   '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/driver/offers': typeof DriverOffersRoute
+  '/driver/profile': typeof DriverProfileRoute
+  '/driver/scan': typeof DriverScanRoute
+  '/driver/schedule': typeof DriverScheduleRoute
+  '/driver/sign-in': typeof DriverSignInRoute
+  '/driver/transports': typeof DriverTransportsRoute
+  '/operator/drivers': typeof OperatorDriversRoute
+  '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
+  '/track/$token': typeof TrackTokenRoute
+  '/driver/': typeof DriverIndexRoute
   '/operator/': typeof OperatorIndexRoute
+  '/api/driver/board': typeof ApiDriverBoardRoute
+  '/api/driver/inspection': typeof ApiDriverInspectionRoute
+  '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/operator/drivers': typeof ApiOperatorDriversRoute
+  '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
+  '/api/operator/schedule': typeof ApiOperatorScheduleRoute
+  '/api/track/$token': typeof ApiTrackTokenRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
+  '/driver/inspect/$id': typeof DriverInspectIdRoute
+  '/driver/jobs/$id': typeof DriverJobsIdRoute
+  '/operator/jobs/$id': typeof OperatorJobsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/availability': typeof ApiAvailabilityRoute
   '/api/config': typeof ApiConfigRoute
+  '/api/files': typeof ApiFilesRoute
   '/api/health': typeof ApiHealthRoute
   '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/driver/offers': typeof DriverOffersRoute
+  '/driver/profile': typeof DriverProfileRoute
+  '/driver/scan': typeof DriverScanRoute
+  '/driver/schedule': typeof DriverScheduleRoute
+  '/driver/sign-in': typeof DriverSignInRoute
+  '/driver/transports': typeof DriverTransportsRoute
+  '/operator/drivers': typeof OperatorDriversRoute
+  '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
+  '/track/$token': typeof TrackTokenRoute
+  '/driver': typeof DriverIndexRoute
   '/operator': typeof OperatorIndexRoute
+  '/api/driver/board': typeof ApiDriverBoardRoute
+  '/api/driver/inspection': typeof ApiDriverInspectionRoute
+  '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/operator/drivers': typeof ApiOperatorDriversRoute
+  '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
+  '/api/operator/schedule': typeof ApiOperatorScheduleRoute
+  '/api/track/$token': typeof ApiTrackTokenRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
+  '/driver/inspect/$id': typeof DriverInspectIdRoute
+  '/driver/jobs/$id': typeof DriverJobsIdRoute
+  '/operator/jobs/$id': typeof OperatorJobsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/availability': typeof ApiAvailabilityRoute
   '/api/config': typeof ApiConfigRoute
+  '/api/files': typeof ApiFilesRoute
   '/api/health': typeof ApiHealthRoute
   '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/driver/offers': typeof DriverOffersRoute
+  '/driver/profile': typeof DriverProfileRoute
+  '/driver/scan': typeof DriverScanRoute
+  '/driver/schedule': typeof DriverScheduleRoute
+  '/driver/sign-in': typeof DriverSignInRoute
+  '/driver/transports': typeof DriverTransportsRoute
+  '/operator/drivers': typeof OperatorDriversRoute
+  '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
+  '/track/$token': typeof TrackTokenRoute
+  '/driver/': typeof DriverIndexRoute
   '/operator/': typeof OperatorIndexRoute
+  '/api/driver/board': typeof ApiDriverBoardRoute
+  '/api/driver/inspection': typeof ApiDriverInspectionRoute
+  '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/operator/drivers': typeof ApiOperatorDriversRoute
+  '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
+  '/api/operator/schedule': typeof ApiOperatorScheduleRoute
+  '/api/track/$token': typeof ApiTrackTokenRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
+  '/driver/inspect/$id': typeof DriverInspectIdRoute
+  '/driver/jobs/$id': typeof DriverJobsIdRoute
+  '/operator/jobs/$id': typeof OperatorJobsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -132,58 +330,146 @@ export interface FileRouteTypes {
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/api/availability'
     | '/api/config'
+    | '/api/files'
     | '/api/health'
     | '/api/request-status'
     | '/api/requests'
+    | '/driver/offers'
+    | '/driver/profile'
+    | '/driver/scan'
+    | '/driver/schedule'
+    | '/driver/sign-in'
+    | '/driver/transports'
+    | '/operator/drivers'
+    | '/operator/schedule'
     | '/operator/sign-in'
+    | '/track/$token'
+    | '/driver/'
     | '/operator/'
+    | '/api/driver/board'
+    | '/api/driver/inspection'
+    | '/api/driver/me'
+    | '/api/operator/drivers'
+    | '/api/operator/jobs'
     | '/api/operator/me'
+    | '/api/operator/schedule'
+    | '/api/track/$token'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
+    | '/driver/inspect/$id'
+    | '/driver/jobs/$id'
+    | '/operator/jobs/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/api/availability'
     | '/api/config'
+    | '/api/files'
     | '/api/health'
     | '/api/request-status'
     | '/api/requests'
+    | '/driver/offers'
+    | '/driver/profile'
+    | '/driver/scan'
+    | '/driver/schedule'
+    | '/driver/sign-in'
+    | '/driver/transports'
+    | '/operator/drivers'
+    | '/operator/schedule'
     | '/operator/sign-in'
+    | '/track/$token'
+    | '/driver'
     | '/operator'
+    | '/api/driver/board'
+    | '/api/driver/inspection'
+    | '/api/driver/me'
+    | '/api/operator/drivers'
+    | '/api/operator/jobs'
     | '/api/operator/me'
+    | '/api/operator/schedule'
+    | '/api/track/$token'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
+    | '/driver/inspect/$id'
+    | '/driver/jobs/$id'
+    | '/operator/jobs/$id'
   id:
     | '__root__'
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/api/availability'
     | '/api/config'
+    | '/api/files'
     | '/api/health'
     | '/api/request-status'
     | '/api/requests'
+    | '/driver/offers'
+    | '/driver/profile'
+    | '/driver/scan'
+    | '/driver/schedule'
+    | '/driver/sign-in'
+    | '/driver/transports'
+    | '/operator/drivers'
+    | '/operator/schedule'
     | '/operator/sign-in'
+    | '/track/$token'
+    | '/driver/'
     | '/operator/'
+    | '/api/driver/board'
+    | '/api/driver/inspection'
+    | '/api/driver/me'
+    | '/api/operator/drivers'
+    | '/api/operator/jobs'
     | '/api/operator/me'
+    | '/api/operator/schedule'
+    | '/api/track/$token'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
+    | '/driver/inspect/$id'
+    | '/driver/jobs/$id'
+    | '/operator/jobs/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiAvailabilityRoute: typeof ApiAvailabilityRoute
   ApiConfigRoute: typeof ApiConfigRoute
+  ApiFilesRoute: typeof ApiFilesRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiRequestStatusRoute: typeof ApiRequestStatusRoute
   ApiRequestsRoute: typeof ApiRequestsRoute
+  DriverOffersRoute: typeof DriverOffersRoute
+  DriverProfileRoute: typeof DriverProfileRoute
+  DriverScanRoute: typeof DriverScanRoute
+  DriverScheduleRoute: typeof DriverScheduleRoute
+  DriverSignInRoute: typeof DriverSignInRoute
+  DriverTransportsRoute: typeof DriverTransportsRoute
+  OperatorDriversRoute: typeof OperatorDriversRoute
+  OperatorScheduleRoute: typeof OperatorScheduleRoute
   OperatorSignInRoute: typeof OperatorSignInRoute
+  TrackTokenRoute: typeof TrackTokenRoute
+  DriverIndexRoute: typeof DriverIndexRoute
   OperatorIndexRoute: typeof OperatorIndexRoute
+  ApiDriverBoardRoute: typeof ApiDriverBoardRoute
+  ApiDriverInspectionRoute: typeof ApiDriverInspectionRoute
+  ApiDriverMeRoute: typeof ApiDriverMeRoute
+  ApiOperatorDriversRoute: typeof ApiOperatorDriversRoute
+  ApiOperatorJobsRoute: typeof ApiOperatorJobsRoute
   ApiOperatorMeRoute: typeof ApiOperatorMeRoute
+  ApiOperatorScheduleRoute: typeof ApiOperatorScheduleRoute
+  ApiTrackTokenRoute: typeof ApiTrackTokenRoute
   ApiVinVinRoute: typeof ApiVinVinRoute
   ApiZipZipRoute: typeof ApiZipZipRoute
+  DriverInspectIdRoute: typeof DriverInspectIdRoute
+  DriverJobsIdRoute: typeof DriverJobsIdRoute
+  OperatorJobsIdRoute: typeof OperatorJobsIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -209,11 +495,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/availability': {
+      id: '/api/availability'
+      path: '/api/availability'
+      fullPath: '/api/availability'
+      preLoaderRoute: typeof ApiAvailabilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/config': {
       id: '/api/config'
       path: '/api/config'
       fullPath: '/api/config'
       preLoaderRoute: typeof ApiConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/files': {
+      id: '/api/files'
+      path: '/api/files'
+      fullPath: '/api/files'
+      preLoaderRoute: typeof ApiFilesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -237,11 +537,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRequestsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/driver/': {
+      id: '/driver/'
+      path: '/driver'
+      fullPath: '/driver/'
+      preLoaderRoute: typeof DriverIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/offers': {
+      id: '/driver/offers'
+      path: '/driver/offers'
+      fullPath: '/driver/offers'
+      preLoaderRoute: typeof DriverOffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/profile': {
+      id: '/driver/profile'
+      path: '/driver/profile'
+      fullPath: '/driver/profile'
+      preLoaderRoute: typeof DriverProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/scan': {
+      id: '/driver/scan'
+      path: '/driver/scan'
+      fullPath: '/driver/scan'
+      preLoaderRoute: typeof DriverScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/schedule': {
+      id: '/driver/schedule'
+      path: '/driver/schedule'
+      fullPath: '/driver/schedule'
+      preLoaderRoute: typeof DriverScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/sign-in': {
+      id: '/driver/sign-in'
+      path: '/driver/sign-in'
+      fullPath: '/driver/sign-in'
+      preLoaderRoute: typeof DriverSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/transports': {
+      id: '/driver/transports'
+      path: '/driver/transports'
+      fullPath: '/driver/transports'
+      preLoaderRoute: typeof DriverTransportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/operator/': {
       id: '/operator/'
       path: '/operator'
       fullPath: '/operator/'
       preLoaderRoute: typeof OperatorIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operator/drivers': {
+      id: '/operator/drivers'
+      path: '/operator/drivers'
+      fullPath: '/operator/drivers'
+      preLoaderRoute: typeof OperatorDriversRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operator/schedule': {
+      id: '/operator/schedule'
+      path: '/operator/schedule'
+      fullPath: '/operator/schedule'
+      preLoaderRoute: typeof OperatorScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operator/sign-in': {
@@ -251,11 +614,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OperatorSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/track/$token': {
+      id: '/track/$token'
+      path: '/track/$token'
+      fullPath: '/track/$token'
+      preLoaderRoute: typeof TrackTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/driver/board': {
+      id: '/api/driver/board'
+      path: '/api/driver/board'
+      fullPath: '/api/driver/board'
+      preLoaderRoute: typeof ApiDriverBoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/driver/inspection': {
+      id: '/api/driver/inspection'
+      path: '/api/driver/inspection'
+      fullPath: '/api/driver/inspection'
+      preLoaderRoute: typeof ApiDriverInspectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/driver/me': {
+      id: '/api/driver/me'
+      path: '/api/driver/me'
+      fullPath: '/api/driver/me'
+      preLoaderRoute: typeof ApiDriverMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/operator/drivers': {
+      id: '/api/operator/drivers'
+      path: '/api/operator/drivers'
+      fullPath: '/api/operator/drivers'
+      preLoaderRoute: typeof ApiOperatorDriversRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/operator/jobs': {
+      id: '/api/operator/jobs'
+      path: '/api/operator/jobs'
+      fullPath: '/api/operator/jobs'
+      preLoaderRoute: typeof ApiOperatorJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/operator/me': {
       id: '/api/operator/me'
       path: '/api/operator/me'
       fullPath: '/api/operator/me'
       preLoaderRoute: typeof ApiOperatorMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/operator/schedule': {
+      id: '/api/operator/schedule'
+      path: '/api/operator/schedule'
+      fullPath: '/api/operator/schedule'
+      preLoaderRoute: typeof ApiOperatorScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/track/$token': {
+      id: '/api/track/$token'
+      path: '/api/track/$token'
+      fullPath: '/api/track/$token'
+      preLoaderRoute: typeof ApiTrackTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/vin/$vin': {
@@ -272,6 +691,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiZipZipRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/driver/inspect/$id': {
+      id: '/driver/inspect/$id'
+      path: '/driver/inspect/$id'
+      fullPath: '/driver/inspect/$id'
+      preLoaderRoute: typeof DriverInspectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/jobs/$id': {
+      id: '/driver/jobs/$id'
+      path: '/driver/jobs/$id'
+      fullPath: '/driver/jobs/$id'
+      preLoaderRoute: typeof DriverJobsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operator/jobs/$id': {
+      id: '/operator/jobs/$id'
+      path: '/operator/jobs/$id'
+      fullPath: '/operator/jobs/$id'
+      preLoaderRoute: typeof OperatorJobsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -279,15 +719,37 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiAvailabilityRoute: ApiAvailabilityRoute,
   ApiConfigRoute: ApiConfigRoute,
+  ApiFilesRoute: ApiFilesRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiRequestStatusRoute: ApiRequestStatusRoute,
   ApiRequestsRoute: ApiRequestsRoute,
+  DriverOffersRoute: DriverOffersRoute,
+  DriverProfileRoute: DriverProfileRoute,
+  DriverScanRoute: DriverScanRoute,
+  DriverScheduleRoute: DriverScheduleRoute,
+  DriverSignInRoute: DriverSignInRoute,
+  DriverTransportsRoute: DriverTransportsRoute,
+  OperatorDriversRoute: OperatorDriversRoute,
+  OperatorScheduleRoute: OperatorScheduleRoute,
   OperatorSignInRoute: OperatorSignInRoute,
+  TrackTokenRoute: TrackTokenRoute,
+  DriverIndexRoute: DriverIndexRoute,
   OperatorIndexRoute: OperatorIndexRoute,
+  ApiDriverBoardRoute: ApiDriverBoardRoute,
+  ApiDriverInspectionRoute: ApiDriverInspectionRoute,
+  ApiDriverMeRoute: ApiDriverMeRoute,
+  ApiOperatorDriversRoute: ApiOperatorDriversRoute,
+  ApiOperatorJobsRoute: ApiOperatorJobsRoute,
   ApiOperatorMeRoute: ApiOperatorMeRoute,
+  ApiOperatorScheduleRoute: ApiOperatorScheduleRoute,
+  ApiTrackTokenRoute: ApiTrackTokenRoute,
   ApiVinVinRoute: ApiVinVinRoute,
   ApiZipZipRoute: ApiZipZipRoute,
+  DriverInspectIdRoute: DriverInspectIdRoute,
+  DriverJobsIdRoute: DriverJobsIdRoute,
+  OperatorJobsIdRoute: OperatorJobsIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

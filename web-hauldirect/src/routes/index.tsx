@@ -22,13 +22,13 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Badge, Card, GoldButton, SectionTitle, Wordmark } from "@/components/hd/brand";
+import { AvailabilityCalendar } from "@/components/hd/calendar";
 import { Field, SelectInput, TextInput } from "@/components/hd/fields";
 import { getPublicConfig } from "@/lib/config.functions";
 import { seo } from "@/lib/seo";
 import {
   formatPhone,
   formatPickupDate,
-  isoDate,
   maxVehicleYear,
   MIN_VEHICLE_YEAR,
   transportRequestSchema,
@@ -177,7 +177,6 @@ function PlaceHint({ zip }: { zip: string }) {
 }
 
 function RequestForm({ demo, onSubmitted }: { demo: boolean; onSubmitted: (s: Submitted) => void }) {
-  const today = useMemo(() => isoDate(new Date()), []);
   const years = useMemo(() => {
     const list: string[] = [];
     for (let y = maxVehicleYear(); y >= MIN_VEHICLE_YEAR; y--) list.push(String(y));
@@ -207,6 +206,7 @@ function RequestForm({ demo, onSubmitted }: { demo: boolean; onSubmitted: (s: Su
   const vin = watch("vin");
   const pickupZip = watch("pickupZip");
   const deliveryZip = watch("deliveryZip");
+  const pickupDate = watch("pickupDate");
 
   // Decode a complete VIN with NHTSA and fill year / make / model.
   useEffect(() => {
@@ -385,14 +385,12 @@ function RequestForm({ demo, onSubmitted }: { demo: boolean; onSubmitted: (s: Su
             </Field>
           </div>
           <Field id="pickupDate" label="Preferred pickup date" error={errors.pickupDate?.message}>
-            <TextInput
-              id="pickupDate"
-              type="date"
-              min={today}
-              className="tabular [color-scheme:dark]"
+            <AvailabilityCalendar
+              value={pickupDate}
               invalid={!!errors.pickupDate}
-              {...register("pickupDate")}
+              onChange={(iso) => setValue("pickupDate", iso, { shouldValidate: true, shouldDirty: true })}
             />
+            <input type="hidden" id="pickupDate" {...register("pickupDate")} />
           </Field>
         </div>
       </Card>
@@ -477,8 +475,9 @@ function SuccessView({ submitted, onReset }: { submitted: Submitted; onReset: ()
         ) : (
           <>
             <h2 className="mt-4 text-[26px] font-bold tracking-tight">Request received</h2>
-            <p className="mt-2 max-w-[34ch] text-[14px] leading-relaxed text-[#F4F1EA]/65">
+            <p className="mt-2 max-w-[36ch] text-[14px] leading-relaxed text-[#F4F1EA]/65">
               A HaulDirect operator will contact you at {formatPhone(values.contactPhone)} to confirm your pickup.
+              {formatPickupDate(values.pickupDate)} is requested until they confirm it. Nothing is held yet.
             </p>
           </>
         )}

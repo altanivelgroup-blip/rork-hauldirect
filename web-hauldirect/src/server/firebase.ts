@@ -94,31 +94,36 @@ function pemToDer(pem: string): ArrayBuffer {
 
 // ---------- Google OAuth access token (service account JWT) ----------
 
-let cachedToken: { email: string; token: string; expiresAt: number } | null = null;
+const DATASTORE_SCOPE = "https://www.googleapis.com/auth/datastore";
+export const IDENTITY_SCOPE = "https://www.googleapis.com/auth/identitytoolkit";
 
-async function accessToken(account: ServiceAccount): Promise<string> {
+let cachedToken: { key: string; token: string; expiresAt: number } | null = null;
+
+// Scope is part of the cache key: a datastore token cannot create Firebase users.
+export async function serviceAccessToken(account: ServiceAccount, scope = DATASTORE_SCOPE): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  if (cachedToken && cachedToken.email === account.client_email && cachedToken.expiresAt - 60 > now) {
+  const cacheKey = `${account.client_email}|${scope}`;
+  if (cachedToken && cachedToken.key === cacheKey && cachedToken.expiresAt - 60 > now) {
     return cachedToken.token;
   }
   const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = base64UrlEncode(
     JSON.stringify({
       iss: account.client_email,
-      scope: "https://www.googleapis.com/auth/datastore",
+      scope,
       aud: "https://oauth2.googleapis.com/token",
       iat: now,
       exp: now + 3600,
     }),
   );
-  const key = await crypto.subtle.importKey(
+  const signingKey = await crypto.subtle.importKey(
     "pkcs8",
     pemToDer(account.private_key),
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${header}.${claims}`));
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", signingKey, new TextEncoder().encode(`${header}.${claims}`));
   const assertion = `${header}.${claims}.${base64UrlEncode(signature)}`;
 
   const response = await fetch("https://oauth2.googleapis.com/token", {
@@ -130,8 +135,12 @@ async function accessToken(account: ServiceAccount): Promise<string> {
     throw new Error(`Google token exchange failed (${response.status}): ${await response.text()}`);
   }
   const json = (await response.json()) as { access_token: string; expires_in: number };
-  cachedToken = { email: account.client_email, token: json.access_token, expiresAt: now + json.expires_in };
+  cachedToken = { key: cacheKey, token: json.access_token, expiresAt: now + json.expires_in };
   return json.access_token;
+}
+
+async function accessToken(account: ServiceAccount): Promise<string> {
+  return serviceAccessToken(account);
 }
 
 // ---------- Firestore REST ----------
@@ -164,10 +173,13 @@ const documentsUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PR
 
 export type NewTransportRequest = Omit<TransportRequestRecord, "id" | "createdAt" | "decidedAt" | "decidedBy">;
 
-export async function createTransportRequest(account: ServiceAccount, data: NewTransportRequest): Promise<string> {
+export async function createTransportRequest(account: ServiceAccount, data: NewTransportRequest & { testRun?: string }): Promise<string> {
   const token = await accessToken(account);
   const fields: Record<string, FirestoreValue> = {};
-  for (const [key, value] of Object.entries(data)) fields[key] = toValue(value);
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    fields[key] = toValue(value);
+  }
   fields.createdAt = toValue(new Date());
   fields.source = toValue("web-request-form");
 

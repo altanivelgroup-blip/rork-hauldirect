@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { REQUEST_DECISIONS } from "@/lib/transport-request";
 import type { DecisionResponse } from "@/lib/transport-request";
+import { confirmRequest, DispatchError, dispatchResponse } from "@/server/dispatch";
 import { getTransportRequestStatus, serviceAccount, setTransportRequestStatus } from "@/server/firebase";
 import { authorizeOperator, noStoreJson } from "@/server/operator-auth";
 
@@ -54,6 +55,21 @@ async function handle(request: Request): Promise<Response> {
         } satisfies DecisionResponse,
         409,
       );
+    }
+    if (status === "confirmed") {
+      try {
+        const confirmed = await confirmRequest(account, id, auth.operator.email);
+        return noStoreJson({
+          ok: true,
+          id,
+          status,
+          decidedAt: confirmed.decidedAt,
+          decidedBy: auth.operator.email,
+        } satisfies DecisionResponse);
+      } catch (error) {
+        if (error instanceof DispatchError) return dispatchResponse(error);
+        throw error;
+      }
     }
     const result = await setTransportRequestStatus(account, id, status, auth.operator.email, current.updateTime);
     if (!result.ok) {

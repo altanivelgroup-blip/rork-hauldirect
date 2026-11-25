@@ -23,10 +23,10 @@ export class ApiError extends Error {
 // Calls an operator endpoint with the signed-in user's Firebase ID token. The server decides access.
 export async function operatorFetch<T>(user: User, path: string, init?: RequestInit): Promise<T> {
   const token = await user.getIdToken();
-  const res = await fetch(path, {
-    ...init,
-    headers: { ...(init?.body ? { "content-type": "application/json" } : {}), authorization: `Bearer ${token}` },
-  });
+  const headers = new Headers(init?.headers);
+  headers.set("authorization", `Bearer ${token}`);
+  if (typeof init?.body === "string" && !headers.has("content-type")) headers.set("content-type", "application/json");
+  const res = await fetch(path, { ...init, headers });
   const body = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; reason?: string };
   if (!res.ok) throw new ApiError(body.error ?? "Something went wrong. Try again.", res.status, body.code, body.reason);
   return body;

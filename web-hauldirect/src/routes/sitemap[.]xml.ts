@@ -10,7 +10,19 @@ async function pagesWithParameters(): Promise<string[]> {
 }
 
 // Pages that are not for search results (a staff inbox, a thank-you page).
-const UNLISTED = new Set<string>([]);
+const UNLISTED = new Set<string>([
+  "/operator",
+  "/operator/sign-in",
+  "/operator/schedule",
+  "/operator/drivers",
+  "/driver",
+  "/driver/sign-in",
+  "/driver/offers",
+  "/driver/schedule",
+  "/driver/transports",
+  "/driver/profile",
+  "/driver/scan",
+]);
 
 function hasServerHandlers(options: object): boolean {
   return (

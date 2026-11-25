@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { digitsOnly, transportRequestSchema } from "@/lib/transport-request";
 import type { SubmitResponse } from "@/lib/transport-request";
+import { assertDateOpen, DispatchError } from "@/server/dispatch";
 import { createTransportRequest, listTransportRequests, serviceAccount } from "@/server/firebase";
 import { authorizeOperator } from "@/server/operator-auth";
 import { lookupZip } from "@/server/lookups";
@@ -60,7 +61,26 @@ async function handlePost(request: Request): Promise<Response> {
     return json({ ok: true, mode: "demo", reference } satisfies SubmitResponse);
   }
 
+  try {
+    await assertDateOpen(account, input.pickupDate);
+  } catch (error) {
+    if (error instanceof DispatchError && error.code === "booked") {
+      return json(
+        {
+          ok: false,
+          error: error.message,
+          fieldErrors: { pickupDate: "That day is booked. Choose an open or limited day." },
+        } satisfies SubmitResponse,
+        422,
+      );
+    }
+    console.error("availability check failed", error);
+    return json({ ok: false, error: "Couldn't check that date. Try again in a minute." } satisfies SubmitResponse, 502);
+  }
+
   const [pickupPlace, deliveryPlace] = await Promise.all([lookupZip(input.pickupZip), lookupZip(input.deliveryZip)]);
+  const testRun =
+    body.testRun === "dispatch-preview" && input.contactName.trim().startsWith("TEST") ? "dispatch-preview" : undefined;
 
   try {
     await createTransportRequest(account, {
@@ -78,6 +98,7 @@ async function handlePost(request: Request): Promise<Response> {
       contactName: input.contactName.trim(),
       contactPhone: digitsOnly(input.contactPhone),
       contactEmail: input.contactEmail.trim().toLowerCase(),
+      testRun,
     });
   } catch (error) {
     console.error("transport request write failed", error);

@@ -1,0 +1,87 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { CalendarDays, Loader2, LogOut, Truck, Users } from "lucide-react";
+import { useEffect } from "react";
+import type { ReactNode } from "react";
+
+import { Wordmark } from "@/components/hd/brand";
+import { OperatorBackdrop, useOperatorSession } from "@/components/hd/operator-shell";
+import type { OperatorSession } from "@/components/hd/operator-shell";
+import type { PublicConfig } from "@/lib/transport-request";
+import { cn } from "@/lib/utils";
+
+export function OperatorGate({
+  firebase,
+  children,
+}: {
+  firebase: PublicConfig["firebase"];
+  children: (session: Extract<OperatorSession, { status: "operator" }>) => ReactNode;
+}) {
+  const { session } = useOperatorSession(firebase);
+  const navigate = useNavigate();
+  const leave = session.status === "signed-out" || session.status === "not-operator" || session.status === "error";
+  useEffect(() => {
+    if (!firebase || leave) void navigate({ to: "/operator/sign-in", replace: true });
+  }, [firebase, leave, navigate]);
+  if (!firebase || session.status !== "operator") {
+    return (
+      <OperatorBackdrop>
+        <div className="grid min-h-dvh place-items-center">
+          <Loader2 className="size-7 animate-spin text-[#C9A24B]" />
+        </div>
+      </OperatorBackdrop>
+    );
+  }
+  return children(session);
+}
+
+export function OperatorBar({
+  email,
+  onSignOut,
+  active,
+}: {
+  email: string;
+  onSignOut: () => void;
+  active: "requests" | "schedule" | "drivers";
+}) {
+  const links = [
+    { id: "requests" as const, to: "/operator" as const, label: "Requests", icon: Truck },
+    { id: "schedule" as const, to: "/operator/schedule" as const, label: "Schedule", icon: CalendarDays },
+    { id: "drivers" as const, to: "/operator/drivers" as const, label: "Drivers", icon: Users },
+  ];
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-3 py-2">
+      <Link to="/" aria-label="HaulDirect request form">
+        <Wordmark size="sm" />
+      </Link>
+      <nav className="order-3 flex w-full items-center gap-1 rounded-full border border-[#C9A24B]/25 bg-[#141A24] p-1 sm:order-none sm:w-auto">
+        {links.map((link) => {
+          const Icon = link.icon;
+          const on = link.id === active;
+          return (
+            <Link
+              key={link.id}
+              to={link.to}
+              className={cn(
+                "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold sm:flex-none",
+                on ? "bg-gold text-[#0A0C10]" : "text-[#F4F1EA]/70",
+              )}
+            >
+              <Icon className="size-3.5" /> {link.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="flex items-center gap-2">
+        <span className="hidden max-w-[180px] truncate text-[13px] text-[#F4F1EA]/55 lg:block">{email}</span>
+        <button
+          type="button"
+          onClick={onSignOut}
+          aria-label="Sign out"
+          className="flex h-10 items-center gap-2 rounded-full border border-[#C9A24B]/30 bg-[#141A24] px-3.5 text-[13px] font-semibold text-[#C7CCD3] active:scale-95"
+        >
+          <LogOut className="size-4" /> <span className="hidden sm:inline">Sign out</span>
+        </button>
+      </div>
+    </header>
+  );
+}

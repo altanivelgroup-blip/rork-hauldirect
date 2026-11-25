@@ -220,9 +220,23 @@
   animation: hd-seal 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
 }
 
+@keyframes hd-scan {
+  from {
+    top: 14%;
+  }
+  to {
+    top: 78%;
+  }
+}
+
+@utility animate-scan {
+  animation: hd-scan 2.2s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
-  .animate-seal {
+  .animate-seal,
+  .animate-scan {
     animation: none;
   }
 }
