@@ -18,7 +18,8 @@ export function AvailabilityCalendar({
   onChange: (iso: string) => void;
   invalid?: boolean;
 }) {
-  const today = isoDate(new Date());
+  // UTC on both server and browser, so the first render matches (React #418) near midnight.
+  const today = isoDate(new Date(), true);
   const initial = value && value >= today ? value : today;
   const [cursor, setCursor] = useState(() => {
     const [y, m] = initial.split("-").map(Number);
