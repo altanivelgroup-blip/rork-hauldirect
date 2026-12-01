@@ -31,7 +31,7 @@ export function InspectionFlow({
 }) {
   const storageKey = `hd-inspection:${requestId}:${phase}`;
   const [draft, setDraft] = useState<InspectionDraft>(() => initial ?? emptyInspection(phase));
-  const [step, setStep] = useState(vinHint ? 1 : 3);
+  const [step, setStep] = useState(0);
   const [sync, setSync] = useState<Sync>(initial ? "synced" : "device");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

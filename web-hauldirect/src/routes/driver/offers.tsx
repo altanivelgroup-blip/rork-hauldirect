@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { User } from "firebase/auth";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { GoldButton } from "@/components/hd/brand";
@@ -42,7 +43,7 @@ function Offers({ user }: { user: User }) {
         <ul className="mt-5 flex flex-col gap-4">
           {board.data?.offers.map((offer) => (
             <li key={offer.id}>
-              <OfferCard user={user} offer={offer} onDone={() => void board.refetch()} />
+              <OfferCard user={user} offer={offer} />
             </li>
           ))}
         </ul>
@@ -51,8 +52,10 @@ function Offers({ user }: { user: User }) {
   );
 }
 
-function OfferCard({ user, offer, onDone }: { user: User; offer: OfferView; onDone: () => void }) {
+function OfferCard({ user, offer }: { user: User; offer: OfferView }) {
   const [busy, setBusy] = useState("");
+  const client = useQueryClient();
+  const navigate = useNavigate();
   async function decide(accept: boolean) {
     setBusy(accept ? "accept" : "decline");
     try {
@@ -60,8 +63,15 @@ function OfferCard({ user, offer, onDone }: { user: User; offer: OfferView; onDo
         method: "POST",
         body: JSON.stringify({ action: "offer", id: offer.id, decision: accept ? "accept" : "decline" }),
       });
-      toast.success(accept ? "Load accepted" : "Offer declined");
-      onDone();
+      if (accept) {
+        // Refresh the board first so the job page finds the load under assigned transports.
+        await client.invalidateQueries({ queryKey: ["driver-board"] });
+        toast.success("Load accepted");
+        await navigate({ to: "/driver/jobs/$id", params: { id: offer.id } });
+      } else {
+        toast.success("Offer declined");
+        await client.invalidateQueries({ queryKey: ["driver-board"] });
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That offer changed.");
     } finally {

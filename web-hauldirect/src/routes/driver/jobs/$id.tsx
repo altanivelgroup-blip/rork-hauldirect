@@ -130,10 +130,17 @@ function Stop({ label, street, place, zip, when }: { label: string; street: stri
       <MapPin className="mt-0.5 size-4 shrink-0 text-[#E8C979]" />
       <div>
         <p className="text-[11px] font-semibold tracking-wider text-[#E8C979]">{label.toUpperCase()}</p>
-        <p className="font-semibold">{street || place || zip}</p>
-        <p className="text-[13px] text-[#F4F1EA]/55">
-          {place} {zip} · {when}
-        </p>
+        {street || place || zip ? (
+          <>
+            <p className="font-semibold">{street || "Address not provided"}</p>
+            <p className="text-[13px] text-[#F4F1EA]/55">
+              {place} {zip} · {when}
+            </p>
+          </>
+        ) : (
+          <p className="font-semibold">Address not provided</p>
+        )}
+        {!(street || place || zip) && <p className="mt-0.5 text-[13px] text-[#F4F1EA]/55">{when}</p>}
       </div>
     </li>
   );
