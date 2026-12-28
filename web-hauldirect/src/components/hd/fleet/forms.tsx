@@ -1,5 +1,5 @@
 import type { User } from "firebase/auth";
-import { Camera, Check, Loader2 } from "lucide-react";
+import { Camera, Check, Loader2, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
@@ -14,6 +14,9 @@ import type { FleetLoad, FleetSnapshot, FleetUnit, Phase } from "@/lib/fleet";
 import { translate } from "@/lib/fleet-i18n";
 import type { Lang, StringKey } from "@/lib/fleet-i18n";
 import { isoDate } from "@/lib/transport-request";
+import { VinScan } from "@/components/hd/vin-scan";
+import type { TransportDraft } from "@/lib/transport-workspace";
+import { workspaceLabel } from "@/lib/transport-workspace";
 
 export type T = (key: StringKey) => string;
 export const translator = (lang: Lang): T => (key) => translate(lang, key);
@@ -64,6 +67,10 @@ export function LoadForm({
   act,
   onDone,
   lead,
+  lang = "en",
+  draft,
+  onDraft,
+  draftStored = true,
 }: {
   snapshot: FleetSnapshot;
   trucks: FleetUnit[];
@@ -72,12 +79,27 @@ export function LoadForm({
   act: Act;
   onDone: () => void;
   lead?: Lead;
+  lang?: Lang;
+  draft?: TransportDraft | null;
+  onDraft?: (draft: TransportDraft) => void;
+  draftStored?: boolean;
 }) {
   const today = isoDate(new Date());
-  const [v, setV] = useState<Values>({ pickupDate: today, deliveryDate: today, equipment: "wedge3", commodity: lead?.cargo ?? "" });
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
+  const [v, setV] = useState<Values>(() => draft?.values ?? { pickupDate: today, deliveryDate: today, equipment: "wedge3", commodity: lead?.cargo ?? "" });
   const [contact, setContact] = useState(() =>
-    contactValues(lead && { name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false }),
+    draft?.contact ?? contactValues(lead && { name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false }),
   );
+  const [scanning, setScanning] = useState(false);
+  const draftMarker = useRef(JSON.stringify([v, contact]));
+  const [hasDraft, setHasDraft] = useState(Boolean(draft));
+  useEffect(() => {
+    const marker = JSON.stringify([v, contact]);
+    if (!onDraft || marker === draftMarker.current) return;
+    draftMarker.current = marker;
+    setHasDraft(true);
+    onDraft({ values: v, contact, updatedAt: new Date().toISOString() });
+  }, [v, contact, onDraft]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [decoded, setDecoded] = useState("");
@@ -89,13 +111,13 @@ export function LoadForm({
   const vin = (v.vin ?? "").toUpperCase();
 
   useEffect(() => {
-    if (vin.length !== 17) return;
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) return;
     let live = true;
     void fetch(`/api/vin/${vin}`)
-      .then(async (res) => (res.ok ? ((await res.json()) as { year: string; make: string; model: string }) : null))
+      .then(async (res) => (res.ok ? ((await res.json()) as { year: string; make: string; model: string; trim?: string | null }) : null))
       .then((result) => {
         if (!live || !result) return;
-        setV((old) => ({ ...old, year: result.year, make: result.make, model: result.model }));
+        setV((old) => ({ ...old, year: result.year, make: result.make, model: result.model, vehicleTrim: old.vehicleTrim || result.trim || "" }));
         setDecoded(vin);
       })
       .catch((e: unknown) => console.warn("vin lookup failed", e));
@@ -122,14 +144,23 @@ export function LoadForm({
 
   const input = (key: string, label: string, extra: Partial<React.ComponentProps<typeof TextInput>> = {}) => (
     <Field id={key} label={label}>
-      <TextInput id={key} value={v[key] ?? ""} onChange={(e) => set(key, e.target.value)} {...extra} />
+      <TextInput id={key} className="min-w-0 px-3 text-[16px]" value={v[key] ?? ""} onChange={(e) => set(key, e.target.value)} {...extra} />
     </Field>
   );
   const place = (prefix: "origin" | "dest", label: string) => (
-    <div className="grid grid-cols-[1fr_84px] gap-2">
-      {input(`${prefix}City`, `${label} · ${t("city")}`)}
-      {input(`${prefix}State`, t("state"), { maxLength: 2, autoCapitalize: "characters" })}
-    </div>
+    <fieldset className="space-y-3 rounded-2xl border border-hd-gold/25 bg-[#141A24] p-3">
+      <legend className="px-1 font-semibold text-hd-gold-hi">{label}</legend>
+      {input(`${prefix}Business`, w("Business or dealership (optional)","Empresa o concesionario (opcional)"), { maxLength: 120 })}
+      {input(`${prefix}Street`, w("Street address","Dirección"), { maxLength: 160 })}
+      <div className="grid grid-cols-[minmax(0,1fr)_70px_78px] gap-2">
+        {input(`${prefix}City`, t("city"))}
+        {input(`${prefix}State`, t("state"), { maxLength: 2, autoCapitalize: "characters" })}
+        {input(`${prefix}Zip`, "ZIP", { maxLength: 10, inputMode: "numeric" })}
+      </div>
+      {input(`${prefix}ContactName`, w("Site contact name (optional)","Contacto en sitio (opcional)"), { maxLength: 100 })}
+      {input(`${prefix}ContactPhone`, w("Site contact phone (optional)","Teléfono en sitio (opcional)"), { maxLength: 30, type: "tel" })}
+      {when(prefix === "origin" ? "pickup" : "delivery")}
+    </fieldset>
   );
   const when = (prefix: "pickup" | "delivery") => (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
@@ -146,10 +177,29 @@ export function LoadForm({
           {t("directLead")}: {lead.pickup} → {lead.delivery}
         </p>
       )}
-      {place("origin", t("origin"))}
-      {place("dest", t("destination"))}
-      {when("pickup")}
-      {when("delivery")}
+      {hasDraft && onDraft && <p role="status" className="rounded-xl border border-hd-gold/25 bg-[#141A24] px-3 py-2 text-xs text-[#C7CCD3]">{draftStored ? w("Draft saved in this browser tab. Resume in Transports > Drafts.","Borrador guardado en esta pestaña.") : w("Draft in memory only.","Borrador solo en memoria.")}</p>}
+      <h3 className="text-[16px] font-semibold text-hd-gold-hi">{w("Vehicle","Vehículo")}</h3>
+      <GoldButton type="button" className="h-12 text-sm" onClick={() => setScanning(s => !s)}><ScanLine className="size-5" />{scanning ? w("Close VIN scanner","Cerrar escáner") : w("Scan VIN with Camera","Escanear VIN con cámara")}</GoldButton>
+      {scanning && <VinScan onUse={(nextVin, result) => { setV(old => ({ ...old, vin: nextVin, ...(result ?? {}) })); setScanning(false); }} />}
+      {input("vin", `${t("vin")} (${t("optional")})`, { maxLength: 17, autoCapitalize: "characters" })}
+      {decoded === vin && vin ? <p className="-mt-2 text-[13px] font-semibold text-[#34C759]">NHTSA ✓</p> : null}
+      <div className="grid grid-cols-3 gap-2">
+        {input("year", t("year"), { inputMode: "numeric", maxLength: 4 })}
+        {input("make", t("make"))}
+        {input("model", t("model"))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {input("vehicleTrim", w("Trim","Versión"), { maxLength: 60 })}
+        {input("vehicleBody", w("Body style","Carrocería"), { maxLength: 60 })}
+        {input("vehicleDrive", w("Drive type","Tracción"), { maxLength: 40 })}
+        {input("vehicleColor", w("Color","Color"), { maxLength: 40 })}
+        {input("odometer", w("Odometer (mi)","Odómetro (mi)"), { inputMode: "numeric", maxLength: 12 })}
+        <Field id="vehicleCondition" label={w("Condition","Condición")}><SelectInput id="vehicleCondition" value={v.vehicleCondition ?? ""} onChange={e => set("vehicleCondition",e.target.value)}><option value="">—</option>{[["excellent","Excellent","Excelente"],["good","Good","Buena"],["fair","Fair","Regular"],["poor","Poor","Mala"]].map(([key,en,es]) => <option key={key} value={key}>{w(en,es)}</option>)}</SelectInput></Field>
+      </div>
+      {place("origin", t("pickup"))}
+      {place("dest", t("delivery"))}
+      <Field id="transportNotes" label={w("Notes / gate codes / special handling","Notas / códigos / manejo especial")}><textarea id="transportNotes" rows={3} maxLength={1000} value={v.transportNotes ?? ""} onChange={e => set("transportNotes",e.target.value)} className="w-full rounded-xl border border-hd-gold/30 bg-[#141A24] p-3 text-sm" /></Field>
+      <h3 className="text-[16px] font-semibold text-hd-gold-hi">{w("Dispatch & pricing","Despacho y tarifa")}</h3>
       <Field id="equipment" label={t("equipment")}>
         <SelectInput id="equipment" value={v.equipment} onChange={(e) => set("equipment", e.target.value)}>
           {EQUIPMENT.map((e) => (
@@ -159,13 +209,6 @@ export function LoadForm({
           ))}
         </SelectInput>
       </Field>
-      {input("vin", `${t("vin")} (${t("optional")})`, { maxLength: 17 })}
-      {decoded === vin && vin ? <p className="-mt-2 text-[13px] font-semibold text-[#34C759]">NHTSA ✓</p> : null}
-      <div className="grid grid-cols-3 gap-2">
-        {input("year", t("year"), { inputMode: "numeric", maxLength: 4 })}
-        {input("make", t("make"))}
-        {input("model", t("model"))}
-      </div>
       {input("commodity", `${t("commodity")} (${t("optional")})`)}
       <div className="grid grid-cols-3 gap-2">
         {input("rate", t("grossRate"), { type: "number", min: 0, step: "0.01", inputMode: "decimal" })}
@@ -409,6 +452,13 @@ export function SignoffSection({
               </label>
             )}
           </div>
+          {!data.signedAt && data.photos.length < 12 && (
+            <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-hd-gold/40 px-4 text-sm font-semibold text-hd-gold-hi">
+              <Camera className="size-4" /> {t("capturePhoto")}
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
+                onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void run(async () => upload(await jpeg(file), "photo")); }} />
+            </label>
+          )}
           {data.signedAt ? (
             <div className="mt-3">
               <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#34C759]">

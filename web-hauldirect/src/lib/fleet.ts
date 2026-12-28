@@ -27,6 +27,24 @@ export type FleetUnit = {
 export type FleetLoad = {
   id: string;
   reference: string;
+  // Optional transport details; old web and native loads remain compatible.
+  originBusiness?: string;
+  originStreet?: string;
+  originZip?: string;
+  originContactName?: string;
+  originContactPhone?: string;
+  destBusiness?: string;
+  destStreet?: string;
+  destZip?: string;
+  destContactName?: string;
+  destContactPhone?: string;
+  vehicleTrim?: string;
+  vehicleBody?: string;
+  vehicleDrive?: string;
+  vehicleColor?: string;
+  odometer?: string;
+  vehicleCondition?: string;
+  transportNotes?: string;
   originCity: string;
   originState: string;
   destCity: string;
