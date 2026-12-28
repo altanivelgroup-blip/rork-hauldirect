@@ -16,7 +16,7 @@ export function useDriverBoard(user: User) {
 export function LoadRow({ job, linked, extra }: { job: OfferView | AssignedView; linked?: boolean; extra?: string }) {
   const body = (
     <>
-      <p className="font-mono text-[12px] tracking-wider text-[#E8C979]">{job.reference}</p>
+      <p className="font-mono text-[12px] tracking-wider text-hd-gold-hi">{job.reference}</p>
       <p className="mt-1 text-[16px] font-semibold">{job.vehicle}</p>
       <p className="mt-1 text-[14px] text-[#F4F1EA]/65">
         {job.pickupPlace} → {job.deliveryPlace}
@@ -27,7 +27,7 @@ export function LoadRow({ job, linked, extra }: { job: OfferView | AssignedView;
       </p>
     </>
   );
-  const className = "block rounded-[16px] border border-[#C9A24B]/25 bg-[#141A24] p-4 active:scale-[0.99]";
+  const className = "block rounded-[16px] border border-hd-gold/25 bg-[#141A24] p-4 active:scale-[0.99]";
   if (!linked) return <div className={className}>{body}</div>;
   return (
     <Link to="/driver/jobs/$id" params={{ id: job.id }} className={className}>

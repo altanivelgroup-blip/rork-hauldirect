@@ -34,7 +34,7 @@ export function GoldButton({
       {...props}
       disabled={props.disabled || loading}
       className={cn(
-        "bg-gold relative inline-flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-full px-6 text-[17px] font-semibold text-[#0A0C10] shadow-[0_10px_30px_-10px_rgba(201,162,75,0.6)] transition-transform duration-200 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60",
+        "bg-gold relative inline-flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-full px-6 text-[17px] font-semibold text-[#0A0C10] shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--hd-gold)_60%,transparent)] transition-transform duration-200 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return (
     <section
       className={cn(
-        "rounded-[18px] border border-[#C9A24B]/40 bg-[#141A24] p-5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]",
+        "rounded-[18px] border border-hd-gold/40 bg-[#141A24] p-5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]",
         className,
       )}
     >
@@ -70,7 +70,7 @@ export function SectionTitle({ step, title, hint }: { step?: string; title: stri
 
 export function Badge({ tone = "gold", children }: { tone?: "gold" | "silver" | "success" | "danger"; children: ReactNode }) {
   const tones = {
-    gold: "border-[#C9A24B]/50 bg-[#C9A24B]/12 text-[#E8C979]",
+    gold: "border-hd-gold/50 bg-hd-gold/12 text-hd-gold-hi",
     silver: "border-[#C7CCD3]/30 bg-[#C7CCD3]/8 text-[#C7CCD3]",
     success: "border-[#34C759]/40 bg-[#34C759]/12 text-[#34C759]",
     danger: "border-[#E5484D]/40 bg-[#E5484D]/12 text-[#E5484D]",

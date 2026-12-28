@@ -155,7 +155,7 @@ export function InspectionFlow({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <p className="text-[12px] font-semibold tracking-[0.22em] text-[#E8C979]">
+        <p className="text-[12px] font-semibold tracking-[0.22em] text-hd-gold-hi">
           {phase === "pickup" ? "PICKUP" : "DELIVERY"} · STEP {step + 1} OF 6
         </p>
         <SyncChip state={sync} />
@@ -170,7 +170,7 @@ export function InspectionFlow({
         {step === 0 && (
           <label className="block text-[13px] font-semibold text-[#F4F1EA]/70">
             Arrival note
-            <textarea value={draft.arrivalNote} onChange={(e) => update({ arrivalNote: e.target.value })} className="mt-2 h-28 w-full rounded-[14px] border border-[#C9A24B]/25 bg-[#1B222E] p-3 text-[16px] outline-none focus:border-[#C9A24B]" />
+            <textarea value={draft.arrivalNote} onChange={(e) => update({ arrivalNote: e.target.value })} className="mt-2 h-28 w-full rounded-[14px] border border-hd-gold/25 bg-[#1B222E] p-3 text-[16px] outline-none focus:border-hd-gold" />
           </label>
         )}
         {step === 1 && (
@@ -179,7 +179,7 @@ export function InspectionFlow({
             <Labeled label="Odometer" value={draft.odometer} onChange={(odometer) => update({ odometer: odometer.replace(/[^\d]/g, "").slice(0, 7) })} />
             <div className="flex flex-wrap gap-2">
               {["Empty", "1/4", "1/2", "3/4", "Full"].map((fuel) => (
-                <button key={fuel} type="button" onClick={() => update({ fuel })} className={cn("rounded-full border px-3 py-2 text-[13px] font-semibold", draft.fuel === fuel ? "bg-gold border-transparent text-[#0A0C10]" : "border-[#C9A24B]/30")}>
+                <button key={fuel} type="button" onClick={() => update({ fuel })} className={cn("rounded-full border px-3 py-2 text-[13px] font-semibold", draft.fuel === fuel ? "bg-gold border-transparent text-[#0A0C10]" : "border-hd-gold/30")}>
                   {fuel}
                 </button>
               ))}
@@ -193,7 +193,7 @@ export function InspectionFlow({
                 <span className="text-[14px]">{item.label}</span>
                 <span className="flex gap-1">
                   {[true, false].map((ok) => (
-                    <button key={String(ok)} type="button" onClick={() => update({ checklist: draft.checklist.map((row) => row.id === item.id ? { ...row, ok } : row) })} className={cn("rounded-full px-3 py-1 text-[12px] font-semibold", item.ok === ok ? (ok ? "bg-[#34C759] text-[#0A0C10]" : "bg-[#E5484D]") : "border border-[#C9A24B]/30")}>
+                    <button key={String(ok)} type="button" onClick={() => update({ checklist: draft.checklist.map((row) => row.id === item.id ? { ...row, ok } : row) })} className={cn("rounded-full px-3 py-1 text-[12px] font-semibold", item.ok === ok ? (ok ? "bg-[#34C759] text-[#0A0C10]" : "bg-[#E5484D]") : "border border-hd-gold/30")}>
                       {ok ? "OK" : "No"}
                     </button>
                   ))}
@@ -214,7 +214,7 @@ export function InspectionFlow({
       </div>
       {error && <p className="mt-3 text-[13px] text-[#E5484D]">{error}</p>}
       <div className="mt-5 grid grid-cols-[0.7fr_1.3fr] gap-2">
-        <button type="button" disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))} className="h-14 rounded-full border border-[#C9A24B]/40 font-semibold text-[#E8C979] disabled:opacity-40">
+        <button type="button" disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))} className="h-14 rounded-full border border-hd-gold/40 font-semibold text-hd-gold-hi disabled:opacity-40">
           Back
         </button>
         {step < 5 ? (
@@ -251,30 +251,30 @@ function DamageStep({
           const rect = event.currentTarget.getBoundingClientRect();
           onPin(((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100);
         }}
-        className="relative h-64 w-full overflow-hidden rounded-[18px] border border-[#C9A24B]/40 bg-[#0F1A2B]"
+        className="relative h-64 w-full overflow-hidden rounded-[18px] border border-hd-gold/40 bg-[#0F1A2B]"
       >
         <CarDiagram />
         {draft.pins.map((pin) => (
-          <span key={pin.id} className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0A0C10] bg-[#E8C979]" style={{ left: `${pin.x}%`, top: `${pin.y}%` }} />
+          <span key={pin.id} className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0A0C10] bg-hd-gold-hi" style={{ left: `${pin.x}%`, top: `${pin.y}%` }} />
         ))}
       </button>
       <p className="mt-2 text-[12px] text-[#F4F1EA]/50">Tap the diagram to mark damage. {draft.pins.length} marks.</p>
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
         {draft.photos.map((photo) => (
-          <span key={photo.id} className="grid h-16 w-16 shrink-0 place-items-center rounded-[12px] border border-[#C9A24B]/30 bg-[#141A24] text-center text-[10px] text-[#E8C979]">
+          <span key={photo.id} className="grid h-16 w-16 shrink-0 place-items-center rounded-[12px] border border-hd-gold/30 bg-[#141A24] text-center text-[10px] text-hd-gold-hi">
             {photo.label}
           </span>
         ))}
-        <label className="grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-[12px] border border-dashed border-[#C9A24B]/50 text-[#E8C979]">
+        <label className="grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-[12px] border border-dashed border-hd-gold/50 text-hd-gold-hi">
           <Camera className="size-5" />
           <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (file) onPhoto(file); e.target.value = ""; }} />
         </label>
       </div>
       <div className="mt-4 rounded-[14px] bg-[#141A24] p-3">
-        <button type="button" onClick={onPlace} className="flex items-center gap-2 text-[14px] font-semibold text-[#E8C979]">
+        <button type="button" onClick={onPlace} className="flex items-center gap-2 text-[14px] font-semibold text-hd-gold-hi">
           <MapPin className="size-4" /> Capture location
         </button>
-        <input value={draft.locationLabel} onChange={(e) => onLabel(e.target.value)} placeholder="Place, if location is off" className="mt-2 h-11 w-full rounded-[12px] border border-[#C9A24B]/20 bg-[#1B222E] px-3 text-[15px] outline-none" />
+        <input value={draft.locationLabel} onChange={(e) => onLabel(e.target.value)} placeholder="Place, if location is off" className="mt-2 h-11 w-full rounded-[12px] border border-hd-gold/20 bg-[#1B222E] px-3 text-[15px] outline-none" />
         <p className="mt-2 text-[12px] text-[#F4F1EA]/45">{new Date().toLocaleString()}</p>
       </div>
     </div>
@@ -332,7 +332,7 @@ function SignatureStep({
   return (
     <div>
       <Labeled label="Signer name" value={name} onChange={onName} />
-      <div className="mt-3 overflow-hidden rounded-[16px] border border-[#C9A24B]/40 bg-[#0F1A2B]">
+      <div className="mt-3 overflow-hidden rounded-[16px] border border-hd-gold/40 bg-[#0F1A2B]">
         <canvas
           ref={canvas}
           width={640}
@@ -344,7 +344,7 @@ function SignatureStep({
           onPointerLeave={() => { drawing.current = false; }}
         />
       </div>
-      <button type="button" onClick={() => void save()} className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-[#E8C979]">
+      <button type="button" onClick={() => void save()} className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-hd-gold-hi">
         {saved ? <Check className="size-4" /> : <PenLine className="size-4" />} {saved ? "Signature saved" : "Save signature"}
       </button>
     </div>
@@ -355,14 +355,14 @@ function Labeled({ label, value, onChange, mono }: { label: string; value: strin
   return (
     <label className="block text-[13px] font-semibold text-[#F4F1EA]/70">
       {label}
-      <input value={value} onChange={(e) => onChange(e.target.value)} className={cn("mt-1.5 h-12 w-full rounded-[14px] border border-[#C9A24B]/25 bg-[#1B222E] px-3 text-[16px] outline-none focus:border-[#C9A24B]", mono && "font-mono")} />
+      <input value={value} onChange={(e) => onChange(e.target.value)} className={cn("mt-1.5 h-12 w-full rounded-[14px] border border-hd-gold/25 bg-[#1B222E] px-3 text-[16px] outline-none focus:border-hd-gold", mono && "font-mono")} />
     </label>
   );
 }
 
 function SyncChip({ state }: { state: Sync }) {
   const label = state === "synced" ? "Synced" : state === "device" ? "Saved on this device" : "Waiting to sync";
-  return <span className={cn("rounded-full px-2 py-1 text-[10px] font-semibold", state === "waiting" ? "bg-[#E5484D]/15 text-[#E5484D]" : "bg-[#C9A24B]/15 text-[#E8C979]")}>{label}</span>;
+  return <span className={cn("rounded-full px-2 py-1 text-[10px] font-semibold", state === "waiting" ? "bg-[#E5484D]/15 text-[#E5484D]" : "bg-hd-gold/15 text-hd-gold-hi")}>{label}</span>;
 }
 
 function CarDiagram() {

@@ -43,7 +43,7 @@ function OperatorSignInPage() {
       <AuthShell>
         {session.status === "loading" || session.status === "checking" || session.status === "operator" ? (
           <div className="flex flex-col items-center gap-3 py-10 text-center" aria-live="polite">
-            <Loader2 className="size-7 animate-spin text-[#C9A24B]" />
+            <Loader2 className="size-7 animate-spin text-hd-gold" />
             <p className="text-[14px] text-[#F4F1EA]/60">
               {session.status === "loading" ? "Loading…" : "Checking operator access…"}
             </p>
@@ -112,7 +112,7 @@ function SignInForm({
     const notOperator = session.status === "not-operator";
     return (
       <div className="animate-rise">
-        <p className="text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">OPERATOR CONSOLE</p>
+        <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">OPERATOR CONSOLE</p>
         <h1 className="mt-3 text-[30px] font-bold tracking-tight">
           {notOperator ? "No operator access" : "Couldn't check access"}
         </h1>
@@ -131,7 +131,7 @@ function SignInForm({
           <button
             type="button"
             onClick={() => void switchAccount()}
-            className="h-12 rounded-full border border-[#C9A24B]/50 text-[15px] font-semibold text-[#E8C979] transition-transform active:scale-[0.97]"
+            className="h-12 rounded-full border border-hd-gold/50 text-[15px] font-semibold text-hd-gold-hi transition-transform active:scale-[0.97]"
           >
             Sign in with another account
           </button>
@@ -142,12 +142,12 @@ function SignInForm({
 
   return (
     <div className="animate-rise">
-      <p className="text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">OPERATOR CONSOLE</p>
+      <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">OPERATOR CONSOLE</p>
       <h1 className="mt-3 text-[32px] font-bold tracking-tight">Operator Sign In</h1>
       <p className="mt-1.5 text-[15px] text-[#F4F1EA]/60">Transport requests from your QR code land here.</p>
       {config.mode === "demo" && (
-        <div className="mt-5 flex gap-2.5 rounded-[14px] border border-dashed border-[#E8C979]/50 p-3 text-[13px] text-[#F4F1EA]/65">
-          <FlaskConical className="mt-0.5 size-4 shrink-0 text-[#E8C979]" />
+        <div className="mt-5 flex gap-2.5 rounded-[14px] border border-dashed border-hd-gold-hi/50 p-3 text-[13px] text-[#F4F1EA]/65">
+          <FlaskConical className="mt-0.5 size-4 shrink-0 text-hd-gold-hi" />
           Server access to Firestore isn&apos;t connected yet, so public requests are demo-only.
         </div>
       )}

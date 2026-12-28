@@ -13,7 +13,7 @@ import { money } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot } from "@/lib/fleet";
 import type { Lang } from "@/lib/fleet-i18n";
 
-export const outline = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[#C9A24B]/40 px-4 text-[14px] font-semibold text-[#E8C979] active:scale-95 disabled:opacity-50";
+export const outline = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-4 text-[14px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
 
 export function InvoiceBadge({ invoice, t }: { invoice: Invoice; t: T }) {
   return <Badge tone={invoice.status === "paid" ? "success" : invoice.status === "overdue" ? "danger" : "gold"}>{t(invoice.status)}</Badge>;
@@ -38,7 +38,7 @@ export function ContactFields({ value, onChange, connected, t }: { value: Contac
   );
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 text-[15px] font-semibold text-[#E8C979]">{t("shipper")}</legend>
+      <legend className="mb-2 text-[15px] font-semibold text-hd-gold-hi">{t("shipper")}</legend>
       {input("contactName", t("shipperName"), "text")}
       {input("contactEmail", t("shipperEmail"), "email")}
       {input("contactPhone", t("shipperPhone"), "tel")}
@@ -57,7 +57,7 @@ export function ContactFields({ value, onChange, connected, t }: { value: Contac
           type="checkbox"
           role="switch"
           checked={value.autoSend}
-          className="size-5 accent-[#C9A24B]"
+          className="size-5 accent-hd-gold"
           onChange={(e) => (connected ? onChange({ ...value, autoSend: e.target.checked }) : setExplain(true))}
         />
       </label>
@@ -98,7 +98,7 @@ export function InvoicePanel({ load, data, t, lang, act }: { load: FleetLoad; da
         {load.reference} · {load.originCity}, {load.originState} → {load.destCity}, {load.destState}
       </p>
       {invoice ? (
-        <div className="flex items-center justify-between gap-3 rounded-[18px] border border-[#C9A24B]/40 bg-[#141A24] p-4">
+        <div className="flex items-center justify-between gap-3 rounded-[18px] border border-hd-gold/40 bg-[#141A24] p-4">
           <div>
             <p className="font-mono text-[13px] text-[#C7CCD3]">{invoice.number}</p>
             <p className="text-[28px] font-bold tabular-nums">{money(invoice.amountCents, 2)}</p>
@@ -131,7 +131,7 @@ export function InvoicePanel({ load, data, t, lang, act }: { load: FleetLoad; da
           </div>
           {!connected && <p className="text-[13px] text-[#F4F1EA]/55">{t("autoSendOff")}</p>}
           {invoice.status !== "paid" && (
-            <div className="rounded-[18px] border border-[#C9A24B]/25 p-3">
+            <div className="rounded-[18px] border border-hd-gold/25 p-3">
               <p className="mb-2 text-[14px] font-semibold">{t("reminder")}</p>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" disabled={busy} className={outline} onClick={() => void send("email", true)}>
@@ -158,7 +158,7 @@ export function InvoicePanel({ load, data, t, lang, act }: { load: FleetLoad; da
           )}
           <div>
             <h3 className="text-[15px] font-semibold">{t("timeline")}</h3>
-            <ol className="mt-2 border-l border-[#C9A24B]/40 pl-4">
+            <ol className="mt-2 border-l border-hd-gold/40 pl-4">
               {[...invoice.events].reverse().map((e, i) => (
                 <li key={i} className="py-1.5 text-[14px]">
                   <p className="font-semibold">{t(`ev_${e.type}`)}</p>

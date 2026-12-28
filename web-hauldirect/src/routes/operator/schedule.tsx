@@ -99,7 +99,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
       <OperatorBar email={email} active="schedule" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))} />
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">DISPATCH</p>
+          <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">DISPATCH</p>
           <h1 className="mt-2 text-[32px] font-bold tracking-tight">Schedule</h1>
         </div>
         <div className="flex items-end gap-2">
@@ -109,10 +109,10 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
               inputMode="numeric"
               value={capacity || String(query.data?.dailyCapacity ?? "")}
               onChange={(e) => setCapacity(e.target.value.replace(/\D/g, "").slice(0, 2))}
-              className="mt-1 block h-11 w-24 rounded-full border border-[#C9A24B]/30 bg-[#141A24] px-4 text-[16px] outline-none"
+              className="mt-1 block h-11 w-24 rounded-full border border-hd-gold/30 bg-[#141A24] px-4 text-[16px] outline-none"
             />
           </label>
-          <button type="button" onClick={() => void saveCapacity()} className="h-11 rounded-full border border-[#C9A24B]/40 px-4 text-[14px] font-semibold text-[#E8C979]">
+          <button type="button" onClick={() => void saveCapacity()} className="h-11 rounded-full border border-hd-gold/40 px-4 text-[14px] font-semibold text-hd-gold-hi">
             Save
           </button>
         </div>
@@ -121,7 +121,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
         Confirmed pickups use a slot, even before a driver is assigned. Requests stay requested until you confirm them.
       </p>
       {query.isPending ? (
-        <Loader2 className="mt-10 size-6 animate-spin text-[#C9A24B]" />
+        <Loader2 className="mt-10 size-6 animate-spin text-hd-gold" />
       ) : query.isError ? (
         <p className="mt-8 text-[#E5484D]">{query.error instanceof ApiError ? query.error.message : "Couldn't load the schedule."}</p>
       ) : (
@@ -134,7 +134,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
                 onClick={() => setSelected(item.date)}
                 className={cn(
                   "rounded-[16px] border bg-[#141A24] p-3 text-left active:scale-[0.99]",
-                  item.date === day?.date ? "border-[#E8C979]" : "border-[#C9A24B]/20",
+                  item.date === day?.date ? "border-hd-gold-hi" : "border-hd-gold/20",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -150,18 +150,18 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
               </button>
             ))}
           </div>
-          <aside className="rounded-[18px] border border-[#C9A24B]/30 bg-[#0F1A2B] p-4 lg:sticky lg:top-4 lg:self-start">
+          <aside className="rounded-[18px] border border-hd-gold/30 bg-[#0F1A2B] p-4 lg:sticky lg:top-4 lg:self-start">
             {day && (
               <>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[12px] font-semibold tracking-[0.2em] text-[#E8C979]">THIS DAY</p>
+                    <p className="text-[12px] font-semibold tracking-[0.2em] text-hd-gold-hi">THIS DAY</p>
                     <h2 className="mt-1 text-[22px] font-bold">{formatPickupDate(day.date)}</h2>
                   </div>
                   <button
                     type="button"
                     onClick={() => void toggleBlock(day.date, !day.blocked)}
-                    className="rounded-full border border-[#C9A24B]/40 px-3 py-1.5 text-[12px] font-semibold text-[#E8C979]"
+                    className="rounded-full border border-hd-gold/40 px-3 py-1.5 text-[12px] font-semibold text-hd-gold-hi"
                   >
                     {day.blocked ? "Unblock" : "Block day"}
                   </button>
@@ -172,7 +172,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
                   {day.jobs.map((job) => (
                     <li key={job.id}>
                       <Link to="/operator/jobs/$id" params={{ id: job.id }} className="block rounded-[14px] bg-[#141A24] p-3">
-                        <p className="font-mono text-[12px] text-[#E8C979]">{job.reference}</p>
+                        <p className="font-mono text-[12px] text-hd-gold-hi">{job.reference}</p>
                         <p className="mt-1 font-semibold">{job.vehicle}</p>
                         <p className="text-[13px] text-[#F4F1EA]/60">
                           {job.pickupPlace} → {job.deliveryPlace}
@@ -185,7 +185,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
                     </li>
                   ))}
                 </ul>
-                <button type="button" onClick={() => setCreating((open) => !open)} className="mt-4 flex items-center gap-2 text-[14px] font-semibold text-[#E8C979]">
+                <button type="button" onClick={() => setCreating((open) => !open)} className="mt-4 flex items-center gap-2 text-[14px] font-semibold text-hd-gold-hi">
                   <Plus className="size-4" /> Assign a job to me
                 </button>
                 {creating && (

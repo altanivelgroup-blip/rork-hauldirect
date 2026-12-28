@@ -49,13 +49,13 @@ export function AvailabilityCalendar({
   }
 
   return (
-    <div className={cn("rounded-[16px] border bg-[#1B222E] p-3", invalid ? "border-[#E5484D]/70" : "border-[#C9A24B]/25")}>
+    <div className={cn("rounded-[16px] border bg-[#1B222E] p-3", invalid ? "border-[#E5484D]/70" : "border-hd-gold/25")}>
       <div className="flex items-center justify-between px-1">
-        <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="grid size-9 place-items-center rounded-full text-[#E8C979] active:scale-95">
+        <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="grid size-9 place-items-center rounded-full text-hd-gold-hi active:scale-95">
           <ChevronLeft className="size-5" />
         </button>
         <p className="text-[15px] font-semibold">{title}</p>
-        <button type="button" aria-label="Next month" onClick={() => shift(1)} className="grid size-9 place-items-center rounded-full text-[#E8C979] active:scale-95">
+        <button type="button" aria-label="Next month" onClick={() => shift(1)} className="grid size-9 place-items-center rounded-full text-hd-gold-hi active:scale-95">
           <ChevronRight className="size-5" />
         </button>
       </div>
@@ -83,7 +83,7 @@ export function AvailabilityCalendar({
                 "relative flex h-11 flex-col items-center justify-center rounded-[10px] text-[14px] font-semibold tabular transition-transform active:scale-95 disabled:active:scale-100",
                 !cell.inMonth && "invisible",
                 selected && "bg-gold text-[#0A0C10]",
-                !selected && !disabled && "text-[#F4F1EA] hover:bg-[#C9A24B]/10",
+                !selected && !disabled && "text-[#F4F1EA] hover:bg-hd-gold/10",
                 disabled && cell.inMonth && "text-[#F4F1EA]/28",
               )}
             >
@@ -92,7 +92,7 @@ export function AvailabilityCalendar({
                 <span
                   className={cn(
                     "absolute bottom-1 size-1 rounded-full",
-                    state === "booked" ? "bg-[#E5484D]" : state === "limited" ? "bg-[#E8C979]" : "bg-[#34C759]",
+                    state === "booked" ? "bg-[#E5484D]" : state === "limited" ? "bg-hd-gold-hi" : "bg-[#34C759]",
                   )}
                 />
               )}
@@ -102,7 +102,7 @@ export function AvailabilityCalendar({
       </div>
       <div className="mt-3 flex flex-wrap gap-3 px-1 text-[11px] font-semibold tracking-wide text-[#C7CCD3]/80">
         <Legend dot="bg-[#34C759]" label="Open" />
-        <Legend dot="bg-[#E8C979]" label="Limited" />
+        <Legend dot="bg-hd-gold-hi" label="Limited" />
         <Legend dot="bg-[#E5484D]" label="Booked" />
       </div>
       <p className="mt-2 px-1 text-[12px] leading-snug text-[#F4F1EA]/50">

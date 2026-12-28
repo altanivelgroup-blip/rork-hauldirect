@@ -20,6 +20,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { AppearanceProvider } from "@/components/hd/appearance";
 import { Badge, Card } from "@/components/hd/brand";
 import { OperatorBar } from "@/components/hd/operator-chrome";
 import {
@@ -66,11 +67,11 @@ function OperatorDashboardPage() {
   return (
     <OperatorBackdrop>
       {session.status === "operator" ? (
-        <Dashboard auth={session.auth} user={session.user} email={session.email} />
+        <AppearanceProvider key={session.user.uid} user={session.user}><Dashboard auth={session.auth} user={session.user} email={session.email} /></AppearanceProvider>
       ) : (
         <div className="grid min-h-dvh place-items-center" aria-live="polite">
           <div className="flex flex-col items-center gap-3">
-            <Loader2 className="size-7 animate-spin text-[#C9A24B]" />
+            <Loader2 className="size-7 animate-spin text-hd-gold" />
             <p className="text-[14px] text-[#F4F1EA]/55">Opening the operator console…</p>
           </div>
         </div>
@@ -179,7 +180,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">OPERATOR CONSOLE</p>
+          <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">OPERATOR CONSOLE</p>
           <h1 className="mt-2 text-[32px] font-bold leading-none tracking-tight sm:text-[40px]">Transport requests</h1>
         </div>
         <div className="flex items-center gap-2">
@@ -197,7 +198,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
             type="button"
             onClick={() => void query.refetch()}
             aria-label="Refresh"
-            className="grid size-10 place-items-center rounded-full border border-[#C9A24B]/30 bg-[#141A24] text-[#E8C979] transition-transform active:scale-95"
+            className="grid size-10 place-items-center rounded-full border border-hd-gold/30 bg-[#141A24] text-hd-gold-hi transition-transform active:scale-95"
           >
             <RefreshCw className={cn("size-4", query.isFetching && "animate-spin")} />
           </button>
@@ -212,13 +213,13 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
 
       <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#0A0C10]/85 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#C9A24B]" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-hd-gold" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, vehicle, VIN, ZIP or reference"
-            className="h-12 w-full rounded-full border border-[#C9A24B]/20 bg-[#141A24] pl-11 pr-4 text-[16px] outline-none placeholder:text-[#F4F1EA]/35 focus:border-[#C9A24B]"
+            className="h-12 w-full rounded-full border border-hd-gold/20 bg-[#141A24] pl-11 pr-4 text-[16px] outline-none placeholder:text-[#F4F1EA]/35 focus:border-hd-gold"
           />
         </div>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]" role="tablist">
@@ -240,7 +241,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
                 "flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-colors",
                 filter === id
                   ? "bg-gold border-transparent text-[#0A0C10]"
-                  : "border-[#C9A24B]/25 bg-[#141A24] text-[#F4F1EA]/70",
+                  : "border-hd-gold/25 bg-[#141A24] text-[#F4F1EA]/70",
               )}
             >
               {label}
@@ -257,7 +258,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
       {loading ? (
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[300px] animate-pulse rounded-[18px] border border-[#C9A24B]/15 bg-[#141A24]" />
+            <div key={i} className="h-[300px] animate-pulse rounded-[18px] border border-hd-gold/15 bg-[#141A24]" />
           ))}
         </div>
       ) : query.isError ? (
@@ -268,7 +269,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
           <button
             type="button"
             onClick={() => void query.refetch()}
-            className="mt-4 rounded-full border border-[#C9A24B]/50 px-5 py-2.5 text-[14px] font-semibold text-[#E8C979]"
+            className="mt-4 rounded-full border border-hd-gold/50 px-5 py-2.5 text-[14px] font-semibold text-hd-gold-hi"
           >
             Try again
           </button>
@@ -296,7 +297,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
 
 function Stat({ label, value, loading, accent }: { label: string; value: number; loading: boolean; accent?: boolean }) {
   return (
-    <div className="rounded-[18px] border border-[#C9A24B]/25 bg-[#141A24] p-3.5 sm:p-5">
+    <div className="rounded-[18px] border border-hd-gold/25 bg-[#141A24] p-3.5 sm:p-5">
       <p className="text-[11px] font-semibold leading-tight tracking-wide text-[#C7CCD3]/60 sm:text-[12px]">{label}</p>
       <p className={cn("mt-1.5 text-[28px] font-bold leading-none tabular sm:text-[36px]", accent && "text-gold")}>
         {loading ? "–" : value}
@@ -340,15 +341,15 @@ function EmptyState({
           : "Requests move here once an operator decides on them.";
   return (
     <div className="mt-10 flex flex-col items-center text-center">
-      <div className="grid size-16 place-items-center rounded-full border border-[#C9A24B]/40 bg-[#141A24]">
-        <Inbox className="size-7 text-[#C9A24B]" />
+      <div className="grid size-16 place-items-center rounded-full border border-hd-gold/40 bg-[#141A24]">
+        <Inbox className="size-7 text-hd-gold" />
       </div>
       <p className="mt-4 text-[18px] font-semibold">{title}</p>
       <p className="mt-1 max-w-[40ch] text-[14px] text-[#F4F1EA]/55">{detail}</p>
       {total === 0 && (
         <Link
           to="/"
-          className="mt-5 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#E8C979] underline-offset-4 hover:underline"
+          className="mt-5 inline-flex items-center gap-1.5 text-[14px] font-semibold text-hd-gold-hi underline-offset-4 hover:underline"
         >
           Open the request form <ArrowRight className="size-4" />
         </Link>
@@ -417,12 +418,12 @@ function RequestCard({
     <li
       className={cn(
         "animate-rise flex flex-col rounded-[18px] border bg-[#141A24] p-5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]",
-        r.status === "new" ? "border-[#C9A24B]/40" : "border-[#C9A24B]/15",
+        r.status === "new" ? "border-hd-gold/40" : "border-hd-gold/15",
       )}
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[13px] font-semibold tracking-[0.1em] text-[#E8C979]">{r.reference}</span>
+        <span className="font-mono text-[13px] font-semibold tracking-[0.1em] text-hd-gold-hi">{r.reference}</span>
         <div className="flex items-center gap-2">
           <span className="text-[12px] text-[#F4F1EA]/45">{relativeTime(r.createdAt)}</span>
           <Badge tone={statusTone(r.status)}>{r.status.toUpperCase()}</Badge>
@@ -430,7 +431,7 @@ function RequestCard({
       </div>
 
       <div className="mt-3 flex items-start gap-3">
-        <Car className="mt-1 size-5 shrink-0 text-[#C9A24B]" />
+        <Car className="mt-1 size-5 shrink-0 text-hd-gold" />
         <div className="min-w-0">
           <p className="text-[19px] font-semibold leading-tight">
             {r.vehicleYear} {r.vehicleMake} {r.vehicleModel}
@@ -440,14 +441,14 @@ function RequestCard({
       </div>
 
       <div className="mt-4 grid grid-cols-[14px_1fr] gap-x-3 rounded-[14px] bg-[#1B222E] p-3.5">
-        <span className="mt-1.5 size-2.5 rounded-full border-2 border-[#C9A24B]" />
+        <span className="mt-1.5 size-2.5 rounded-full border-2 border-hd-gold" />
         <p className="text-[14px]">
           <span className="font-semibold">{r.pickupPlace ?? "Pickup"}</span>{" "}
           <span className="text-[#F4F1EA]/50 tabular">{r.pickupZip}</span>
         </p>
-        <span className="mx-auto my-1 h-4 w-px bg-gradient-to-b from-[#C9A24B] to-[#C9A24B]/20" />
+        <span className="mx-auto my-1 h-4 w-px bg-gradient-to-b from-hd-gold to-hd-gold/20" />
         <span />
-        <span className="mt-1.5 size-2.5 rounded-full bg-[#C9A24B]" />
+        <span className="mt-1.5 size-2.5 rounded-full bg-hd-gold" />
         <p className="text-[14px]">
           <span className="font-semibold">{r.deliveryPlace ?? "Delivery"}</span>{" "}
           <span className="text-[#F4F1EA]/50 tabular">{r.deliveryZip}</span>
@@ -460,22 +461,22 @@ function RequestCard({
           past ? "text-[#F4F1EA]/45" : "text-[#F4F1EA]",
         )}
       >
-        <CalendarDays className="size-4 text-[#C9A24B]" /> Pickup {formatPickupDate(r.pickupDate)}
+        <CalendarDays className="size-4 text-hd-gold" /> Pickup {formatPickupDate(r.pickupDate)}
         {past && <span className="text-[12px]">· date passed</span>}
       </p>
 
-      <div className="mt-4 border-t border-[#C9A24B]/15 pt-4">
+      <div className="mt-4 border-t border-hd-gold/15 pt-4">
         <p className="text-[15px] font-semibold">{r.contactName}</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <a
             href={`tel:${r.contactPhone}`}
-            className="flex h-11 items-center justify-center gap-2 rounded-full bg-[#1B222E] text-[14px] font-semibold text-[#E8C979] transition-transform active:scale-95"
+            className="flex h-11 items-center justify-center gap-2 rounded-full bg-[#1B222E] text-[14px] font-semibold text-hd-gold-hi transition-transform active:scale-95"
           >
             <Phone className="size-4" /> {formatPhone(r.contactPhone)}
           </a>
           <a
             href={`mailto:${r.contactEmail}?subject=${encodeURIComponent(`HaulDirect transport ${r.reference}`)}`}
-            className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#1B222E] px-3 text-[14px] font-semibold text-[#E8C979] transition-transform active:scale-95"
+            className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#1B222E] px-3 text-[14px] font-semibold text-hd-gold-hi transition-transform active:scale-95"
           >
             <Mail className="size-4 shrink-0" /> <span className="truncate">Email</span>
           </a>
@@ -510,7 +511,7 @@ function RequestCard({
               disabled={busy || !live}
               onClick={() => onDecide("confirmed")}
               aria-label={`Confirm ${r.reference}`}
-              className="bg-gold flex h-12 items-center justify-center gap-1.5 rounded-full text-[15px] font-semibold text-[#0A0C10] shadow-[0_10px_30px_-12px_rgba(201,162,75,0.6)] transition-transform active:scale-[0.97] disabled:opacity-50"
+              className="bg-gold flex h-12 items-center justify-center gap-1.5 rounded-full text-[15px] font-semibold text-[#0A0C10] shadow-[0_10px_30px_-12px_color-mix(in_srgb,var(--hd-gold)_60%,transparent)] transition-transform active:scale-[0.97] disabled:opacity-50"
             >
               {pending === "confirmed" ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -533,7 +534,7 @@ function RequestCard({
               <Link
                 to="/operator/jobs/$id"
                 params={{ id: r.id }}
-                className="mt-3 flex h-11 items-center justify-center rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979]"
+                className="mt-3 flex h-11 items-center justify-center rounded-full border border-hd-gold/40 text-[14px] font-semibold text-hd-gold-hi"
               >
                 Dispatch
               </Link>

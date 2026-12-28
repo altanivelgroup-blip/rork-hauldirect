@@ -37,7 +37,7 @@ function Inspect({ user, id, phase }: { user: User; id: string; phase: "pickup" 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-[430px] bg-[#0A0C10] px-4 pb-10 pt-[max(1rem,env(safe-area-inset-top))] text-[#F4F1EA]">
       {query.isPending ? (
-        <Loader2 className="mt-16 size-6 animate-spin text-[#C9A24B]" />
+        <Loader2 className="mt-16 size-6 animate-spin text-hd-gold" />
       ) : !query.data ? (
         <p className="mt-10 text-[14px] text-[#F4F1EA]/60">{query.error instanceof Error ? query.error.message : "This inspection isn't available."}</p>
       ) : (

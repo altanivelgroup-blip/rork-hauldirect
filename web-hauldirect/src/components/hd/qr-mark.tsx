@@ -9,8 +9,8 @@ export function QrMark({ value, label }: { value: string; label: string }) {
     whiteColor: "#141A24",
   });
   return (
-    <div className="rounded-[18px] border border-[#C9A24B]/40 bg-[#141A24] p-4">
-      <p className="text-[11px] font-semibold tracking-[0.22em] text-[#E8C979]">{label}</p>
+    <div className="rounded-[18px] border border-hd-gold/40 bg-[#141A24] p-4">
+      <p className="text-[11px] font-semibold tracking-[0.22em] text-hd-gold-hi">{label}</p>
       <div
         className="mx-auto mt-3 w-full max-w-[220px] [&_svg]:h-auto [&_svg]:w-full"
         dangerouslySetInnerHTML={{ __html: svg }}

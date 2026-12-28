@@ -4,7 +4,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react
 import { cn } from "@/lib/utils";
 
 const controlClass =
-  "h-[52px] w-full rounded-[14px] border bg-[#1B222E] px-4 text-[17px] text-[#F4F1EA] placeholder:text-[#F4F1EA]/30 outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#C9A24B] focus:shadow-[0_0_0_3px_rgba(201,162,75,0.18)]";
+  "h-[52px] w-full rounded-[14px] border bg-[#1B222E] px-4 text-[17px] text-[#F4F1EA] placeholder:text-[#F4F1EA]/30 outline-none transition-[border-color,box-shadow] duration-150 focus:border-hd-gold focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--hd-gold)_18%,transparent)]";
 
 export function Field({
   id,
@@ -52,7 +52,7 @@ export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
         ref={ref}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid && props.id ? `${props.id}-error` : undefined}
-        className={cn(controlClass, invalid ? "border-[#E5484D]/70" : "border-[#C9A24B]/18", className)}
+        className={cn(controlClass, invalid ? "border-[#E5484D]/70" : "border-hd-gold/18", className)}
         {...props}
       />
     );
@@ -71,7 +71,7 @@ export const SelectInput = forwardRef<
         className={cn(
           controlClass,
           "appearance-none pr-10",
-          invalid ? "border-[#E5484D]/70" : "border-[#C9A24B]/18",
+          invalid ? "border-[#E5484D]/70" : "border-hd-gold/18",
           className,
         )}
         {...props}
@@ -81,7 +81,7 @@ export const SelectInput = forwardRef<
       <svg
         aria-hidden
         viewBox="0 0 12 8"
-        className="pointer-events-none absolute right-4 top-1/2 h-2 w-3 -translate-y-1/2 text-[#C9A24B]"
+        className="pointer-events-none absolute right-4 top-1/2 h-2 w-3 -translate-y-1/2 text-hd-gold"
       >
         <path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
       </svg>

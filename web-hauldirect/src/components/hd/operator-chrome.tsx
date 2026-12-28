@@ -3,6 +3,7 @@ import { CalendarDays, LayoutDashboard, Loader2, LogOut, Truck, Users } from "lu
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 
+import { AppearanceButton, AppearanceProvider } from "@/components/hd/appearance";
 import { Wordmark } from "@/components/hd/brand";
 import { OperatorBackdrop, useOperatorSession } from "@/components/hd/operator-shell";
 import type { OperatorSession } from "@/components/hd/operator-shell";
@@ -26,12 +27,12 @@ export function OperatorGate({
     return (
       <OperatorBackdrop>
         <div className="grid min-h-dvh place-items-center">
-          <Loader2 className="size-7 animate-spin text-[#C9A24B]" />
+          <Loader2 className="size-7 animate-spin text-hd-gold" />
         </div>
       </OperatorBackdrop>
     );
   }
-  return children(session);
+  return <AppearanceProvider key={session.user.uid} user={session.user}>{children(session)}</AppearanceProvider>;
 }
 
 export function OperatorBar({
@@ -54,7 +55,7 @@ export function OperatorBar({
       <Link to="/" aria-label="HaulDirect request form">
         <Wordmark size="sm" />
       </Link>
-      <nav className="order-3 flex w-full items-center gap-1 rounded-full border border-[#C9A24B]/25 bg-[#141A24] p-1 sm:order-none sm:w-auto">
+      <nav className="order-3 flex w-full items-center gap-1 rounded-full border border-hd-gold/25 bg-[#141A24] p-1 sm:order-none sm:w-auto">
         {links.map((link) => {
           const Icon = link.icon;
           const on = link.id === active;
@@ -73,12 +74,13 @@ export function OperatorBar({
         })}
       </nav>
       <div className="flex items-center gap-2">
+        <AppearanceButton />
         <span className="hidden max-w-[180px] truncate text-[13px] text-[#F4F1EA]/55 lg:block">{email}</span>
         <button
           type="button"
           onClick={onSignOut}
           aria-label="Sign out"
-          className="flex h-10 items-center gap-2 rounded-full border border-[#C9A24B]/30 bg-[#141A24] px-3.5 text-[13px] font-semibold text-[#C7CCD3] active:scale-95"
+          className="flex h-10 items-center gap-2 rounded-full border border-hd-gold/30 bg-[#141A24] px-3.5 text-[13px] font-semibold text-[#C7CCD3] active:scale-95"
         >
           <LogOut className="size-4" /> <span className="hidden sm:inline">Sign out</span>
         </button>

@@ -3,6 +3,7 @@ import type { User } from "firebase/auth";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { AppearanceProvider } from "@/components/hd/appearance";
 import { Card, Wordmark } from "@/components/hd/brand";
 import { FleetDashboard, LanguageToggle } from "@/components/hd/fleet/dashboard";
 import { OperatorBackdrop } from "@/components/hd/operator-shell";
@@ -62,11 +63,11 @@ function DashboardPage() {
     <OperatorBackdrop>
       <div className="relative">
         {user ? (
-          <FleetDashboard key={user.uid} user={user} lang={lang} onLang={changeLang} onSignOut={() => void signOut()} />
+          <AppearanceProvider key={user.uid} user={user}><FleetDashboard user={user} lang={lang} onLang={changeLang} onSignOut={() => void signOut()} /></AppearanceProvider>
         ) : (
           <div className="grid min-h-dvh place-items-center px-5">
             {user === undefined ? (
-              <Loader2 className="size-7 animate-spin text-[#C9A24B]" />
+              <Loader2 className="size-7 animate-spin text-hd-gold" />
             ) : (
               <Card className="w-full max-w-[400px] text-center">
                 <Wordmark size="md" className="justify-center" />
@@ -74,7 +75,7 @@ function DashboardPage() {
                 <Link to="/operator/sign-in" className="bg-gold mt-5 block rounded-full py-3.5 font-semibold text-[#0A0C10]">
                   {translate(lang, "ownerSignIn")}
                 </Link>
-                <Link to="/driver/sign-in" className="mt-3 block rounded-full border border-[#C9A24B]/40 py-3.5 font-semibold text-[#E8C979]">
+                <Link to="/driver/sign-in" className="mt-3 block rounded-full border border-hd-gold/40 py-3.5 font-semibold text-hd-gold-hi">
                   {translate(lang, "driverSignIn")}
                 </Link>
                 <div className="mt-4 flex justify-center">

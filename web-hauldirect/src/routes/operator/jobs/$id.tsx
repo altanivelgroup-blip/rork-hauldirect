@@ -77,35 +77,35 @@ function JobDesk({ user, email, auth, id }: { user: User; email: string; auth: i
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
       <OperatorBar email={email} active="schedule" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))} />
-      <Link to="/operator/schedule" className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[#E8C979]">
+      <Link to="/operator/schedule" className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-hd-gold-hi">
         <ArrowLeft className="size-4" /> Schedule
       </Link>
       {query.isPending ? (
-        <Loader2 className="mt-10 size-6 animate-spin text-[#C9A24B]" />
+        <Loader2 className="mt-10 size-6 animate-spin text-hd-gold" />
       ) : !job ? (
         <p className="mt-8 text-[#E5484D]">{query.error instanceof Error ? query.error.message : "That transport isn't available."}</p>
       ) : (
         <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-          <section className="rounded-[18px] border border-[#C9A24B]/30 bg-[#141A24] p-5">
+          <section className="rounded-[18px] border border-hd-gold/30 bg-[#141A24] p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-mono text-[13px] tracking-wider text-[#E8C979]">{job.reference}</p>
+                <p className="font-mono text-[13px] tracking-wider text-hd-gold-hi">{job.reference}</p>
                 <h1 className="mt-1 text-[28px] font-bold tracking-tight">{job.vehicle}</h1>
               </div>
               <Badge tone={job.jobStatus === "delivered" ? "success" : job.jobStatus === "cancelled" ? "danger" : "gold"}>
                 {job.statusLabel}
               </Badge>
             </div>
-            <ol className="mt-5 flex flex-col gap-3 border-l border-[#C9A24B]/30 pl-4">
+            <ol className="mt-5 flex flex-col gap-3 border-l border-hd-gold/30 pl-4">
               <li>
-                <p className="text-[12px] font-semibold tracking-wider text-[#E8C979]">PICKUP</p>
+                <p className="text-[12px] font-semibold tracking-wider text-hd-gold-hi">PICKUP</p>
                 <p className="font-semibold">{job.pickupStreet || job.pickupPlace || job.pickupZip}</p>
                 <p className="text-[13px] text-[#F4F1EA]/55">
                   {job.pickupPlace} {job.pickupZip} · {formatPickupDate(job.pickupDate)} · {job.windowLabel}
                 </p>
               </li>
               <li>
-                <p className="text-[12px] font-semibold tracking-wider text-[#E8C979]">DELIVERY</p>
+                <p className="text-[12px] font-semibold tracking-wider text-hd-gold-hi">DELIVERY</p>
                 <p className="font-semibold">{job.deliveryStreet || job.deliveryPlace || job.deliveryZip}</p>
                 <p className="text-[13px] text-[#F4F1EA]/55">
                   {job.deliveryPlace} {job.deliveryZip}
@@ -114,7 +114,7 @@ function JobDesk({ user, email, auth, id }: { user: User; email: string; auth: i
             </ol>
             <div className="mt-5 grid gap-2 text-[14px] text-[#F4F1EA]/75 sm:grid-cols-2">
               <p>{job.contactName}</p>
-              {job.contactPhone && <a href={`tel:${job.contactPhone}`} className="text-[#E8C979]">{formatPhone(job.contactPhone)}</a>}
+              {job.contactPhone && <a href={`tel:${job.contactPhone}`} className="text-hd-gold-hi">{formatPhone(job.contactPhone)}</a>}
               {job.contactEmail && <p className="truncate">{job.contactEmail}</p>}
               {job.vin && <p className="font-mono text-[13px]">{job.vin}</p>}
               <p className="capitalize">{job.equipment || "Open"} trailer</p>
@@ -183,7 +183,7 @@ function DispatchPanel({
 
   const closed = job.jobStatus === "cancelled" || job.jobStatus === "delivered" || job.status !== "confirmed";
   return (
-    <section className="flex flex-col gap-4 rounded-[18px] border border-[#C9A24B]/30 bg-[#0F1A2B] p-5 lg:sticky lg:top-4 lg:self-start">
+    <section className="flex flex-col gap-4 rounded-[18px] border border-hd-gold/30 bg-[#0F1A2B] p-5 lg:sticky lg:top-4 lg:self-start">
       <h2 className="text-[18px] font-semibold">Dispatch</h2>
       {!closed && (
         <>
@@ -192,7 +192,7 @@ function DispatchPanel({
               id="offerDriver"
               value={driverId}
               onChange={(e) => setDriverId(e.target.value)}
-              className="h-12 w-full rounded-[14px] border border-[#C9A24B]/25 bg-[#1B222E] px-3 text-[16px]"
+              className="h-12 w-full rounded-[14px] border border-hd-gold/25 bg-[#1B222E] px-3 text-[16px]"
             >
               <option value="">Choose a driver</option>
               {drivers.filter((driver) => driver.active).map((driver) => (
@@ -214,37 +214,37 @@ function DispatchPanel({
             Send offer
           </GoldButton>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={!!busy} onClick={() => void act("assign-owner")} className="h-12 rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979]">
+            <button type="button" disabled={!!busy} onClick={() => void act("assign-owner")} className="h-12 rounded-full border border-hd-gold/40 text-[14px] font-semibold text-hd-gold-hi">
               Assign to me
             </button>
-            <button type="button" disabled={!!busy} onClick={() => void act("unassign")} className="h-12 rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979]">
+            <button type="button" disabled={!!busy} onClick={() => void act("unassign")} className="h-12 rounded-full border border-hd-gold/40 text-[14px] font-semibold text-hd-gold-hi">
               Unassign
             </button>
           </div>
           <Field id="reschedule" label="Move pickup">
             <TextInput id="reschedule" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="[color-scheme:dark]" />
           </Field>
-          <button type="button" disabled={!!busy || date === job.pickupDate} onClick={() => void act("reschedule", { pickupDate: date })} className="h-12 rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979] disabled:opacity-40">
+          <button type="button" disabled={!!busy || date === job.pickupDate} onClick={() => void act("reschedule", { pickupDate: date })} className="h-12 rounded-full border border-hd-gold/40 text-[14px] font-semibold text-hd-gold-hi disabled:opacity-40">
             Reschedule
           </button>
         </>
       )}
-      <button type="button" disabled={!!busy} onClick={() => void act("tracking", { revoke: Boolean(job.trackingUrl) })} className="h-12 rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979]">
+      <button type="button" disabled={!!busy} onClick={() => void act("tracking", { revoke: Boolean(job.trackingUrl) })} className="h-12 rounded-full border border-hd-gold/40 text-[14px] font-semibold text-hd-gold-hi">
         {job.trackingUrl ? "Revoke and replace tracking link" : "Create tracking link"}
       </button>
       <button
         type="button"
         disabled={!!busy}
         onClick={() => void act("share", { share: !job.shareInspection })}
-        className="h-12 rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979]"
+        className="h-12 rounded-full border border-hd-gold/40 text-[14px] font-semibold text-hd-gold-hi"
       >
         {job.shareInspection ? "Stop sharing inspection" : "Share signed inspection"}
       </button>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => void openReport("pickup")} className="h-11 rounded-full bg-[#141A24] text-[13px] font-semibold text-[#E8C979]">
+        <button type="button" onClick={() => void openReport("pickup")} className="h-11 rounded-full bg-[#141A24] text-[13px] font-semibold text-hd-gold-hi">
           Pickup PDF
         </button>
-        <button type="button" onClick={() => void openReport("delivery")} className="h-11 rounded-full bg-[#141A24] text-[13px] font-semibold text-[#E8C979]">
+        <button type="button" onClick={() => void openReport("delivery")} className="h-11 rounded-full bg-[#141A24] text-[13px] font-semibold text-hd-gold-hi">
           Delivery PDF
         </button>
       </div>
