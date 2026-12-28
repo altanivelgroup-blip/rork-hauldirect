@@ -61,6 +61,7 @@ const STRINGS = {
   next_en_route: ["Picked up", "Recogido"],
   next_in_transit: ["Mark delivered", "Marcar entregada"],
   bol: ["BOL & Inspection Photos", "BOL y fotos de inspección"],
+  capturePhoto: ["Take photo", "Tomar foto"],
   addPhoto: ["Add photo", "Agregar foto"],
   signerName: ["Signer's name", "Nombre del firmante"],
   signature: ["Signature", "Firma"],
