@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { Card, GoldButton, Wordmark } from "@/components/hd/brand";
-import { BusinessCard } from "@/components/hd/business-card";
+import { BusinessCard, shareLink } from "@/components/hd/business-card";
 import { Field, TextInput } from "@/components/hd/fields";
 import { LanguageToggle } from "@/components/hd/fleet/dashboard";
 import type { PublicCard } from "@/lib/billing";
+import { cardGradient, cardTheme } from "@/lib/card-theme";
 import { translate } from "@/lib/fleet-i18n";
 import type { Lang, StringKey } from "@/lib/fleet-i18n";
 
@@ -23,6 +24,7 @@ function CardPage() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState("");
+  const [shareNote, setShareNote] = useState("");
   const query = useQuery({
     queryKey: ["card", slug],
     queryFn: async () => {
@@ -79,11 +81,24 @@ function CardPage() {
           <LanguageToggle lang={lang} onChange={setLang} />
         </div>
         <BusinessCard card={card} lang={lang} />
-        <a href={`/api/public/card/${card.slug}?vcf=1`} className="bg-gold rounded-full py-4 text-center font-semibold text-[#0A0C10]">
+        <a href={`/api/public/card/${card.slug}?vcf=1`} style={{ background: cardGradient(card.cardAccent) }} className="rounded-full py-4 text-center font-semibold text-[#0A0C10]">
           {t("saveToContacts")}
         </a>
+        <button type="button" className="min-h-11 rounded-full border text-[14px] font-semibold" style={{ borderColor: cardTheme(card.cardAccent).base, color: cardTheme(card.cardAccent).light }}
+          onClick={() => {
+            setShareNote("");
+            void shareLink(card.url, card.companyName).then((result) => {
+              if (result === "copied") setShareNote(t("copied"));
+            }).catch((error: unknown) => {
+              if (!(error instanceof Error && error.name === "AbortError")) setShareNote(t("retry"));
+            });
+          }}>
+          {t("shareCard")}
+        </button>
+        {shareNote && <p role="status" className="text-center text-[13px]">{shareNote}</p>}
         <Card>
-          <h2 className="text-[19px] font-bold">{t("sendRequest")}</h2>
+          <h2 className="text-[19px] font-bold">{lang === "es" ? "Solicitar transporte o cotización" : "Ship a vehicle · Request a quote"}</h2>
+          <p className="mt-1 text-[13px] text-[#F4F1EA]/60">{lang === "es" ? "El transportista se comunicará contigo para confirmar la recogida." : "The carrier will contact you to confirm pricing and pickup."}</p>
           {state === "sent" ? (
             <p role="status" className="mt-3 font-semibold text-[#34C759]">
               {t("requestSent")}
@@ -106,7 +121,7 @@ function CardPage() {
                 onChange={(e) => setValues({ ...values, website: e.target.value })}
               />
               {error && <p role="alert" className="text-[14px] text-[#E5484D]">{error}</p>}
-              <GoldButton type="submit" loading={state === "busy"}>
+              <GoldButton type="submit" loading={state === "busy"} style={{ background: cardGradient(card.cardAccent) }}>
                 {t("submitRequest")}
               </GoldButton>
             </form>

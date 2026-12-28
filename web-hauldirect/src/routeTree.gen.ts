@@ -37,6 +37,7 @@ import { Route as ApiDriverBoardRouteImport } from './routes/api/driver/board'
 import { Route as ApiDriverInspectionRouteImport } from './routes/api/driver/inspection'
 import { Route as ApiDriverMeRouteImport } from './routes/api/driver/me'
 import { Route as ApiFleetIndexRouteImport } from './routes/api/fleet/index'
+import { Route as ApiFleetCardRouteImport } from './routes/api/fleet/card'
 import { Route as ApiFleetFileRouteImport } from './routes/api/fleet/file'
 import { Route as ApiFleetLogoRouteImport } from './routes/api/fleet/logo'
 import { Route as ApiOperatorDriversRouteImport } from './routes/api/operator/drivers'
@@ -192,6 +193,11 @@ const ApiFleetIndexRoute = ApiFleetIndexRouteImport.update({
   path: '/api/fleet/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFleetCardRoute = ApiFleetCardRouteImport.update({
+  id: '/api/fleet/card',
+  path: '/api/fleet/card',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFleetFileRoute = ApiFleetFileRouteImport.update({
   id: '/api/fleet/file',
   path: '/api/fleet/file',
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/api/driver/board': typeof ApiDriverBoardRoute
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/fleet/logo': typeof ApiFleetLogoRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
@@ -335,6 +342,7 @@ export interface FileRoutesByTo {
   '/api/driver/board': typeof ApiDriverBoardRoute
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/fleet/logo': typeof ApiFleetLogoRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
@@ -380,6 +388,7 @@ export interface FileRoutesById {
   '/api/driver/board': typeof ApiDriverBoardRoute
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/fleet/logo': typeof ApiFleetLogoRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
@@ -426,6 +435,7 @@ export interface FileRouteTypes {
     | '/api/driver/board'
     | '/api/driver/inspection'
     | '/api/driver/me'
+    | '/api/fleet/card'
     | '/api/fleet/file'
     | '/api/fleet/logo'
     | '/api/operator/drivers'
@@ -470,6 +480,7 @@ export interface FileRouteTypes {
     | '/api/driver/board'
     | '/api/driver/inspection'
     | '/api/driver/me'
+    | '/api/fleet/card'
     | '/api/fleet/file'
     | '/api/fleet/logo'
     | '/api/operator/drivers'
@@ -514,6 +525,7 @@ export interface FileRouteTypes {
     | '/api/driver/board'
     | '/api/driver/inspection'
     | '/api/driver/me'
+    | '/api/fleet/card'
     | '/api/fleet/file'
     | '/api/fleet/logo'
     | '/api/operator/drivers'
@@ -559,6 +571,7 @@ export interface RootRouteChildren {
   ApiDriverBoardRoute: typeof ApiDriverBoardRoute
   ApiDriverInspectionRoute: typeof ApiDriverInspectionRoute
   ApiDriverMeRoute: typeof ApiDriverMeRoute
+  ApiFleetCardRoute: typeof ApiFleetCardRoute
   ApiFleetFileRoute: typeof ApiFleetFileRoute
   ApiFleetLogoRoute: typeof ApiFleetLogoRoute
   ApiOperatorDriversRoute: typeof ApiOperatorDriversRoute
@@ -774,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFleetIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fleet/card': {
+      id: '/api/fleet/card'
+      path: '/api/fleet/card'
+      fullPath: '/api/fleet/card'
+      preLoaderRoute: typeof ApiFleetCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/fleet/file': {
       id: '/api/fleet/file'
       path: '/api/fleet/file'
@@ -903,6 +923,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDriverBoardRoute: ApiDriverBoardRoute,
   ApiDriverInspectionRoute: ApiDriverInspectionRoute,
   ApiDriverMeRoute: ApiDriverMeRoute,
+  ApiFleetCardRoute: ApiFleetCardRoute,
   ApiFleetFileRoute: ApiFleetFileRoute,
   ApiFleetLogoRoute: ApiFleetLogoRoute,
   ApiOperatorDriversRoute: ApiOperatorDriversRoute,

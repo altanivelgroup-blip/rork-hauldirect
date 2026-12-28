@@ -1,5 +1,6 @@
 
 import type { CarrierProfile, Channel, Invoice, InvoiceEvent, InvoiceEventType, Lead, Message, PublicCard, PublicInvoice, Sending } from "@/lib/billing";
+import { normalizeCardAccent } from "@/lib/card-theme";
 import { money } from "@/lib/fleet";
 import { digitsOnly } from "@/lib/transport-request";
 import { DispatchError } from "@/server/dispatch";
@@ -286,6 +287,7 @@ function toProfile(doc: FsDoc, fleetSize: number, origin: string): CarrierProfil
     url: `${origin}/c/${slug}`,
     logoUrl: logo ? `${origin}/api/public/card/${slug}?logo=1&v=${encodeURIComponent(logo.slice(-12))}` : "",
     fleetSize,
+    cardAccent: normalizeCardAccent(str(doc, "cardAccent")),
   };
 }
 
@@ -311,6 +313,8 @@ export async function saveProfile(account: Account, body: Record<string, unknown
     insurance: field(body, "insurance", 120),
     equipment: field(body, "equipment", 200),
     paymentLink,
+    // Older native clients omit this field; never reset their saved theme.
+    ...(body.cardAccent === undefined ? {} : { cardAccent: normalizeCardAccent(body.cardAccent) }),
   };
   await withTx(account, async (tx) => {
     const doc = await tx.get(PROFILE, PROFILE_ID);
