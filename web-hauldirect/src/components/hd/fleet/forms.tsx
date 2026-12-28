@@ -25,7 +25,7 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
       <SheetContent
         side="right"
         aria-describedby={undefined}
-        className="w-full overflow-y-auto border-l border-[#C9A24B]/30 bg-[#0F1A2B] p-5 text-[#F4F1EA] sm:max-w-lg"
+        className="w-full overflow-y-auto border-l border-hd-gold/30 bg-[#0F1A2B] p-5 text-[#F4F1EA] sm:max-w-lg"
       >
         <SheetHeader>
           <SheetTitle className="text-left text-[22px] font-bold text-[#F4F1EA]">{title}</SheetTitle>
@@ -142,7 +142,7 @@ export function LoadForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       {lead && (
-        <p className="rounded-[14px] border border-[#C9A24B]/40 bg-[#141A24] px-4 py-3 text-[14px]">
+        <p className="rounded-[14px] border border-hd-gold/40 bg-[#141A24] px-4 py-3 text-[14px]">
           {t("directLead")}: {lead.pickup} → {lead.delivery}
         </p>
       )}
@@ -172,7 +172,7 @@ export function LoadForm({
         {input("loadedMiles", t("loadedMiles"), { type: "number", min: 0, inputMode: "numeric" })}
         {input("deadheadMiles", t("deadheadMiles"), { type: "number", min: 0, inputMode: "numeric" })}
       </div>
-      <p className="rounded-[14px] border border-[#C9A24B]/40 bg-[#141A24] px-4 py-3 text-[15px] font-semibold" aria-live="polite">
+      <p className="rounded-[14px] border border-hd-gold/40 bg-[#141A24] px-4 py-3 text-[15px] font-semibold" aria-live="polite">
         <span className="text-gold text-[24px] font-black tabular-nums">{rpm ? money(rpm, 2) : "—"}</span> {t("perMile")}
       </p>
       {!single && (
@@ -382,7 +382,7 @@ export function SignoffSection({
   }
 
   return (
-    <section className="rounded-[18px] border border-[#C9A24B]/40 bg-[#141A24] p-4">
+    <section className="rounded-[18px] border border-hd-gold/40 bg-[#141A24] p-4">
       <h3 className="text-[17px] font-semibold">{t(phase)}</h3>
       {locked ? (
         <p className="mt-2 text-[14px] text-[#F4F1EA]/55">{t("deliveryLocked")}</p>
@@ -393,7 +393,7 @@ export function SignoffSection({
               <PrivateImage key={p.id} user={user} loadId={load.id} fileKey={p.key} alt={`${t(phase)} ${i + 1}`} className="aspect-square w-full rounded-[12px] object-cover" />
             ))}
             {!data.signedAt && data.photos.length < 12 && (
-              <label className="grid aspect-square cursor-pointer place-items-center rounded-[12px] border border-dashed border-[#C9A24B]/60 text-center text-[12px] font-semibold text-[#E8C979]">
+              <label className="grid aspect-square cursor-pointer place-items-center rounded-[12px] border border-dashed border-hd-gold/60 text-center text-[12px] font-semibold text-hd-gold-hi">
                 {busy ? <Loader2 className="size-5 animate-spin" /> : <span><Camera className="mx-auto mb-1 size-5" />{t("addPhoto")}</span>}
                 <input
                   type="file"
@@ -429,7 +429,7 @@ export function SignoffSection({
                 className="h-28 w-full touch-none rounded-[14px] bg-[#F4F1EA]"
               />
               <div className="flex gap-2">
-                <button type="button" onClick={clear} className="rounded-full border border-[#C9A24B]/30 px-4 text-[14px] font-semibold">
+                <button type="button" onClick={clear} className="rounded-full border border-hd-gold/30 px-4 text-[14px] font-semibold">
                   {t("clear")}
                 </button>
                 <GoldButton type="button" loading={busy} onClick={sign} className="h-12">

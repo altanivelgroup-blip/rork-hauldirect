@@ -4,6 +4,7 @@ import { CalendarDays, ClipboardList, House, Loader2, Truck, UserRound } from "l
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
+import { AppearanceProvider } from "@/components/hd/appearance";
 import { Wordmark } from "@/components/hd/brand";
 import { operatorFetch } from "@/components/hd/operator-shell";
 import { ApiError } from "@/components/hd/operator-shell";
@@ -103,15 +104,15 @@ export function DriverTabs({ active }: { active: DriverTab }) {
     { id: "profile", label: "Profile", to: "/driver/profile", icon: UserRound },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#C9A24B]/20 bg-[#0A0C10]/95 px-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hd-gold/20 bg-[#0A0C10]/95 px-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl">
       <div className="mx-auto grid max-w-[430px] grid-cols-5">
         {items.map((item) => {
           const on = item.id === active;
           const Icon = item.icon;
           if (item.id === "offers") {
             return (
-              <Link key={item.id} to={item.to} className="flex flex-col items-center gap-1 text-[10px] font-semibold text-[#E8C979]">
-                <span className="bg-gold -mt-5 grid size-12 place-items-center rounded-full text-[#0A0C10] shadow-[0_10px_24px_-8px_rgba(201,162,75,0.8)]">
+              <Link key={item.id} to={item.to} className="flex flex-col items-center gap-1 text-[10px] font-semibold text-hd-gold-hi">
+                <span className="bg-gold -mt-5 grid size-12 place-items-center rounded-full text-[#0A0C10] shadow-[0_10px_24px_-8px_color-mix(in_srgb,var(--hd-gold)_80%,transparent)]">
                   <Icon className="size-5" />
                 </span>
                 Offers
@@ -119,7 +120,7 @@ export function DriverTabs({ active }: { active: DriverTab }) {
             );
           }
           return (
-            <Link key={item.id} to={item.to} className={cn("flex flex-col items-center gap-1 py-1 text-[10px] font-semibold", on ? "text-[#E8C979]" : "text-[#C7CCD3]/70")}>
+            <Link key={item.id} to={item.to} className={cn("flex flex-col items-center gap-1 py-1 text-[10px] font-semibold", on ? "text-hd-gold-hi" : "text-[#C7CCD3]/70")}>
               <Icon className="size-5" />
               {item.label}
             </Link>
@@ -146,11 +147,11 @@ export function DriverGate({
   if (session.status !== "driver") {
     return (
       <div className="grid min-h-dvh place-items-center bg-[#0A0C10]">
-        <Loader2 className="size-7 animate-spin text-[#C9A24B]" />
+        <Loader2 className="size-7 animate-spin text-hd-gold" />
       </div>
     );
   }
-  return children(session);
+  return <AppearanceProvider key={session.user.uid} user={session.user}>{children(session)}</AppearanceProvider>;
 }
 
 export function DriverMark() {

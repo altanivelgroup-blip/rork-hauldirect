@@ -118,7 +118,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#0A0C10]/30 to-[#0A0C10]" />
         <div className="absolute bottom-10 left-10">
-          <p className="text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">OPERATOR CONSOLE</p>
+          <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">OPERATOR CONSOLE</p>
           <p className="mt-2 max-w-[18ch] text-[40px] font-bold leading-tight tracking-tight">
             Every request, the moment it lands.
           </p>
@@ -131,7 +131,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </Link>
           <Link
             to="/"
-            className="text-[13px] font-semibold text-[#C7CCD3]/70 underline-offset-4 hover:text-[#E8C979] hover:underline"
+            className="text-[13px] font-semibold text-[#C7CCD3]/70 underline-offset-4 hover:text-hd-gold-hi hover:underline"
           >
             Request a transport
           </Link>
@@ -148,7 +148,7 @@ function SetupRow({ ok, label, detail }: { ok: boolean; label: string; detail: s
       <span
         className={cn(
           "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border",
-          ok ? "border-[#34C759]/50 text-[#34C759]" : "border-[#E8C979]/50 text-[#E8C979]",
+          ok ? "border-[#34C759]/50 text-[#34C759]" : "border-hd-gold-hi/50 text-hd-gold-hi",
         )}
       >
         {ok ? <ShieldCheck className="size-3.5" /> : <CircleAlert className="size-3.5" />}
@@ -172,7 +172,7 @@ export function NotConnected({ config }: { config: PublicConfig }) {
         The dashboard signs operators in with Firebase Email/Password on the HaulDirect project
         (hauldirect-16e5a). It opens as soon as the project is connected.
       </p>
-      <Card className="mt-6 divide-y divide-[#C9A24B]/15 py-1">
+      <Card className="mt-6 divide-y divide-hd-gold/15 py-1">
         <SetupRow ok={config.firebase !== null} label="Firebase web config" detail="Lets operators sign in." />
         <SetupRow
           ok={config.mode === "live"}
@@ -186,7 +186,7 @@ export function NotConnected({ config }: { config: PublicConfig }) {
       </Card>
       <Link
         to="/"
-        className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#E8C979] underline-offset-4 hover:underline"
+        className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-semibold text-hd-gold-hi underline-offset-4 hover:underline"
       >
         View the request form <ArrowRight className="size-4" />
       </Link>

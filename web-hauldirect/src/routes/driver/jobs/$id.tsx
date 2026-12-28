@@ -54,13 +54,13 @@ function Detail({ user, id }: { user: User; id: string }) {
   return (
     <DriverFrame active="transports">
       <div className="flex items-center justify-between">
-        <button type="button" aria-label="Back" onClick={() => void navigate({ to: "/driver/transports" })} className="grid size-10 place-items-center rounded-full border border-[#C9A24B]/30">
+        <button type="button" aria-label="Back" onClick={() => void navigate({ to: "/driver/transports" })} className="grid size-10 place-items-center rounded-full border border-hd-gold/30">
           <ArrowLeft className="size-4" />
         </button>
         <DriverMark />
       </div>
       {board.isPending ? (
-        <Loader2 className="mt-10 size-6 animate-spin text-[#C9A24B]" />
+        <Loader2 className="mt-10 size-6 animate-spin text-hd-gold" />
       ) : !job ? (
         <p className="mt-8 text-[14px] text-[#F4F1EA]/60">This transport isn't assigned to you.</p>
       ) : (
@@ -74,12 +74,12 @@ function JobBody({ job, busy, onTransit, user }: { job: AssignedView; busy: bool
   const next = job.jobStatus === "confirmed" ? "pickup" : job.jobStatus === "in_transit" ? "delivery" : "";
   return (
     <div className="mt-4">
-      <div className="overflow-hidden rounded-[18px] border border-[#C9A24B]/30">
+      <div className="overflow-hidden rounded-[18px] border border-hd-gold/30">
         <img src="/images/escalade-featured.webp" alt="" className="h-36 w-full object-cover" />
         <div className="bg-[#141A24] p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="font-mono text-[12px] text-[#E8C979]">{job.reference}</p>
+              <p className="font-mono text-[12px] text-hd-gold-hi">{job.reference}</p>
               <h1 className="mt-1 text-[22px] font-bold">{job.vehicle}</h1>
             </div>
             <Badge tone={job.jobStatus === "delivered" ? "success" : "gold"}>{job.statusLabel}</Badge>
@@ -93,7 +93,7 @@ function JobBody({ job, busy, onTransit, user }: { job: AssignedView; busy: bool
       <div className="mt-3 rounded-[16px] bg-[#141A24] p-4">
         <p className="font-semibold">{job.contactName}</p>
         {job.contactPhone && (
-          <a href={`tel:${job.contactPhone}`} className="mt-2 flex items-center gap-2 text-[15px] font-semibold text-[#E8C979]">
+          <a href={`tel:${job.contactPhone}`} className="mt-2 flex items-center gap-2 text-[15px] font-semibold text-hd-gold-hi">
             <Phone className="size-4" /> {formatPhone(job.contactPhone)}
           </a>
         )}
@@ -127,9 +127,9 @@ function JobBody({ job, busy, onTransit, user }: { job: AssignedView; busy: bool
 function Stop({ label, street, place, zip, when }: { label: string; street: string; place: string; zip: string; when: string }) {
   return (
     <li className="flex gap-3">
-      <MapPin className="mt-0.5 size-4 shrink-0 text-[#E8C979]" />
+      <MapPin className="mt-0.5 size-4 shrink-0 text-hd-gold-hi" />
       <div>
-        <p className="text-[11px] font-semibold tracking-wider text-[#E8C979]">{label.toUpperCase()}</p>
+        <p className="text-[11px] font-semibold tracking-wider text-hd-gold-hi">{label.toUpperCase()}</p>
         {street || place || zip ? (
           <>
             <p className="font-semibold">{street || "Address not provided"}</p>
@@ -158,10 +158,10 @@ function ReportButtons({ user, id }: { user: User; id: string }) {
   }
   return (
     <div className="grid grid-cols-2 gap-2">
-      <button type="button" onClick={() => void open("pickup")} className="h-11 rounded-full border border-[#C9A24B]/30 text-[13px] font-semibold text-[#E8C979]">
+      <button type="button" onClick={() => void open("pickup")} className="h-11 rounded-full border border-hd-gold/30 text-[13px] font-semibold text-hd-gold-hi">
         Pickup PDF
       </button>
-      <button type="button" onClick={() => void open("delivery")} className="h-11 rounded-full border border-[#C9A24B]/30 text-[13px] font-semibold text-[#E8C979]">
+      <button type="button" onClick={() => void open("delivery")} className="h-11 rounded-full border border-hd-gold/30 text-[13px] font-semibold text-hd-gold-hi">
         Delivery PDF
       </button>
     </div>

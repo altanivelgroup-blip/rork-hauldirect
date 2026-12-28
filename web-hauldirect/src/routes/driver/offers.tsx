@@ -34,9 +34,9 @@ function Offers({ user }: { user: User }) {
       <h1 className="mt-6 text-[30px] font-bold">Load offers</h1>
       <p className="mt-1 text-[14px] text-[#F4F1EA]/55">Street address, name, and phone appear only after you accept.</p>
       {board.isPending ? (
-        <Loader2 className="mt-8 size-5 animate-spin text-[#C9A24B]" />
+        <Loader2 className="mt-8 size-5 animate-spin text-hd-gold" />
       ) : (board.data?.offers.length ?? 0) === 0 ? (
-        <p className="mt-6 rounded-[16px] border border-dashed border-[#C9A24B]/30 p-4 text-[14px] text-[#F4F1EA]/55">
+        <p className="mt-6 rounded-[16px] border border-dashed border-hd-gold/30 p-4 text-[14px] text-[#F4F1EA]/55">
           No offers right now.
         </p>
       ) : (

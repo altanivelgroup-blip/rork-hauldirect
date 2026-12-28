@@ -5,6 +5,7 @@ import { FileSignature, Loader2, LogOut, Plus, QrCode, ReceiptText, Truck } from
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { AppearanceButton } from "@/components/hd/appearance";
 import { Badge, Card, GoldButton, Wordmark } from "@/components/hd/brand";
 import { SelectInput } from "@/components/hd/fields";
 import { CardPanel, InvoiceBadge, InvoicePanel } from "@/components/hd/fleet/billing";
@@ -16,12 +17,12 @@ import type { FleetLoad, FleetSnapshot, FleetUnit } from "@/lib/fleet";
 import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
 
-const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#C9A24B]/40 px-3.5 text-[13px] font-semibold text-[#E8C979] active:scale-95 disabled:opacity-50";
+const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
 const compactSelect = "h-9 rounded-[10px] text-[14px]";
 
 export function LanguageToggle({ lang, onChange }: { lang: Lang; onChange: (lang: Lang) => void }) {
   return (
-    <div className="flex rounded-full border border-[#C9A24B]/25 bg-[#141A24] p-1" role="group" aria-label="Language">
+    <div className="flex rounded-full border border-hd-gold/25 bg-[#141A24] p-1" role="group" aria-label="Language">
       {(["en", "es"] as const).map((l) => (
         <button
           key={l}
@@ -108,6 +109,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           <button type="button" className={small} onClick={() => setCardOpen(true)} disabled={!data}>
             <QrCode className="size-4" /> {t("myCard")}
           </button>
+          <AppearanceButton lang={lang} />
           <LanguageToggle lang={lang} onChange={onLang} />
           <button type="button" onClick={onSignOut} aria-label={t("signOut")} className={small}>
             <LogOut className="size-4" />
@@ -125,14 +127,14 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
               </button>
             </div>
           ) : (
-            <Loader2 className="size-7 animate-spin text-[#C9A24B]" />
+            <Loader2 className="size-7 animate-spin text-hd-gold" />
           )}
         </div>
       ) : (
         <main>
           <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[12px] font-semibold tracking-[0.24em] text-[#E8C979]">{t("selfDispatch")}</p>
+              <p className="text-[12px] font-semibold tracking-[0.24em] text-hd-gold-hi">{t("selfDispatch")}</p>
               <h1 className="mt-1 text-[32px] font-bold tracking-tight">{t(!owner ? "myLoads" : fleet ? "fleetDispatch" : "myRig")}</h1>
               {owner && fleet && trucks.length < 2 && (
                 <button type="button" onClick={() => setFleetWanted(false)} className="text-[13px] font-semibold text-[#C7CCD3]/70 underline">
@@ -164,7 +166,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
 
           {owner && trucks.length === 0 && (
             <Card className="mt-5 text-center">
-              <Truck className="mx-auto size-8 text-[#C9A24B]" />
+              <Truck className="mx-auto size-8 text-hd-gold" />
               <h2 className="mt-2 text-[20px] font-bold">{t("setupTitle")}</h2>
               <p className="mt-1 text-[14px] text-[#F4F1EA]/60">{t("setupBody")}</p>
               <GoldButton onClick={() => setForm("truck")} className="mt-4 sm:w-auto">
@@ -186,7 +188,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                   </button>
                 </div>
               </div>
-              <ul className="mt-3 divide-y divide-[#C9A24B]/15">
+              <ul className="mt-3 divide-y divide-hd-gold/15">
                 {data.units.map((u) => (
                   <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                     <div>
@@ -224,7 +226,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
               <ul className="grid gap-3 md:grid-cols-2">
                 {data.leads.map((lead) => (
                   <li key={lead.id}>
-                    <Card className="h-full border-[#C9A24B]">
+                    <Card className="h-full border-hd-gold">
                       <Badge tone="gold">
                         {t("directLead")} · {t("pending")}
                       </Badge>
@@ -280,7 +282,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                       <th>{t("status")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#C9A24B]/15">
+                  <tbody className="divide-y divide-hd-gold/15">
                     {data.units.map((u) => (
                       <tr key={u.id}>
                         <td className="py-3 font-semibold tabular-nums">#{u.unitNumber}</td>
@@ -396,7 +398,7 @@ function LoadTable({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#C9A24B]/15">
+            <tbody className="divide-y divide-hd-gold/15">
               {loads.map((load) => (
                 <tr key={load.id}>
                   <td className={cell}>

@@ -117,10 +117,10 @@ function DriverSignInPage() {
               <h1 className="text-[27px] font-bold">{session.status === "denied" ? "No carrier access" : "Couldn't check access"}</h1>
               <p role="alert" className="mt-3 flex items-start gap-2 text-[14px] text-[#F4F1EA]/70"><CircleAlert className="mt-0.5 size-4 shrink-0 text-[#E5484D]" />{session.message}</p>
               {session.status === "error" && <GoldButton type="button" onClick={retry} className="mt-4">Try again</GoldButton>}
-              {session.auth && <button type="button" onClick={() => void endSession(session.auth!)} className="mt-3 h-12 w-full rounded-full border border-[#C9A24B]/50 text-[14px] font-semibold text-[#E8C979]">Sign in with another account</button>}
+              {session.auth && <button type="button" onClick={() => void endSession(session.auth!)} className="mt-3 h-12 w-full rounded-full border border-hd-gold/50 text-[14px] font-semibold text-hd-gold-hi">Sign in with another account</button>}
             </div>
           ) : config.firebase && (session.status === "loading" || session.status === "checking") ? (
-            <div className="flex flex-col items-center gap-3 py-14" aria-live="polite"><Loader2 className="size-7 animate-spin text-[#C9A24B]" /><p className="text-[14px] text-[#F4F1EA]/60">Checking access…</p></div>
+            <div className="flex flex-col items-center gap-3 py-14" aria-live="polite"><Loader2 className="size-7 animate-spin text-hd-gold" /><p className="text-[14px] text-[#F4F1EA]/60">Checking access…</p></div>
           ) : (
             <SignInForm auth={session.status === "signed-out" ? session.auth : undefined} />
           )}
@@ -153,7 +153,7 @@ function SignInForm({ auth }: { auth?: Auth }) {
   }
   return (
     <div>
-      <p className="text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">DRIVER</p>
+      <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">DRIVER</p>
       <h1 className="mt-3 text-[32px] font-bold">Driver Sign In</h1>
       <p className="mt-1.5 text-[14px] text-[#F4F1EA]/60">Offers, assigned transports and your company card.</p>
       {!auth && <p className="mt-3 text-[13px] text-[#F4F1EA]/60" role="status">Sign-in isn't connected in this deployment.</p>}

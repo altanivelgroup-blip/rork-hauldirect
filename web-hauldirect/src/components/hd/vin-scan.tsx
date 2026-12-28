@@ -81,10 +81,10 @@ export function VinScan({ onUse }: { onUse: (vin: string, decoded: Decode | null
   return (
     <div>
       {!manual && (
-        <div className="relative overflow-hidden rounded-[22px] border border-[#C9A24B]/50 bg-[#0F1A2B]">
+        <div className="relative overflow-hidden rounded-[22px] border border-hd-gold/50 bg-[#0F1A2B]">
           <video ref={videoRef} playsInline muted className="aspect-[3/4] w-full object-cover" />
-          <div className="pointer-events-none absolute inset-6 rounded-[18px] border-2 border-[#E8C979]/80" />
-          <div className="animate-scan pointer-events-none absolute inset-x-8 h-0.5 bg-[#E8C979] shadow-[0_0_16px_#E8C979]" />
+          <div className="pointer-events-none absolute inset-6 rounded-[18px] border-2 border-hd-gold-hi/80" />
+          <div className="animate-scan pointer-events-none absolute inset-x-8 h-0.5 bg-hd-gold-hi shadow-[0_0_16px_#E8C979]" />
           {denied && (
             <div className="absolute inset-0 grid place-items-center bg-[#0A0C10]/80 p-6 text-center text-[14px] text-[#F4F1EA]/75">
               <p>{denied}</p>
@@ -93,8 +93,8 @@ export function VinScan({ onUse }: { onUse: (vin: string, decoded: Decode | null
         </div>
       )}
       {found && !manual && (
-        <div className="mt-4 rounded-[16px] border border-[#C9A24B]/40 bg-[#141A24] p-4">
-          <p className="font-mono text-[15px] tracking-wider text-[#E8C979]">{found}</p>
+        <div className="mt-4 rounded-[16px] border border-hd-gold/40 bg-[#141A24] p-4">
+          <p className="font-mono text-[15px] tracking-wider text-hd-gold-hi">{found}</p>
           <p className="mt-1 text-[14px] text-[#F4F1EA]/70">
             {decoding ? "Decoding…" : decoded ? `${decoded.year} ${decoded.make} ${decoded.model}` : "VIN read. Decode didn't match a record."}
           </p>
@@ -113,13 +113,13 @@ export function VinScan({ onUse }: { onUse: (vin: string, decoded: Decode | null
           </GoldButton>
         </div>
       ) : (
-        <button type="button" onClick={() => setManual(true)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-[#C9A24B]/40 py-3 text-[15px] font-semibold text-[#E8C979]">
+        <button type="button" onClick={() => setManual(true)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-hd-gold/40 py-3 text-[15px] font-semibold text-hd-gold-hi">
           <Keyboard className="size-4" /> Enter VIN Manually
         </button>
       )}
       {!found && !manual && !denied && (
         <p className="mt-3 flex items-center justify-center gap-2 text-[13px] text-[#F4F1EA]/50">
-          <Camera className="size-4 text-[#C9A24B]" /> Point at the VIN barcode or plate. <Loader2 className="size-3.5 animate-spin" />
+          <Camera className="size-4 text-hd-gold" /> Point at the VIN barcode or plate. <Loader2 className="size-3.5 animate-spin" />
         </p>
       )}
     </div>

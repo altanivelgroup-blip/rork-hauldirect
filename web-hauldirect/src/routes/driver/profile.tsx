@@ -26,7 +26,7 @@ function ProfilePage() {
             <DriverMark />
             <h1 className="mt-6 text-[30px] font-bold">{driver.name}</h1>
             <p className="mt-1 text-[14px] text-[#F4F1EA]/55">{driver.email}</p>
-            <dl className="mt-5 divide-y divide-[#C9A24B]/15 rounded-[16px] bg-[#141A24] px-4">
+            <dl className="mt-5 divide-y divide-hd-gold/15 rounded-[16px] bg-[#141A24] px-4">
               {[
                 ["Phone", driver.phone || "Not set"],
                 ["Carrier", driver.carrier || "Not set"],
@@ -43,7 +43,7 @@ function ProfilePage() {
             <button
               type="button"
               onClick={() => void import("firebase/auth").then(({ signOut }) => signOut(session.auth))}
-              className="mt-6 h-12 w-full rounded-full border border-[#C9A24B]/40 text-[15px] font-semibold text-[#E8C979]"
+              className="mt-6 h-12 w-full rounded-full border border-hd-gold/40 text-[15px] font-semibold text-hd-gold-hi"
             >
               Sign out
             </button>
@@ -64,7 +64,7 @@ function Available({ user, initial }: { user: import("firebase/auth").User; init
         setOn(next);
         void operatorFetch(user, "/api/driver/me", { method: "POST", body: JSON.stringify({ available: next }) }).catch(() => setOn(!next));
       }}
-      className="mt-4 flex w-full items-center justify-between rounded-[16px] border border-[#C9A24B]/30 bg-[#141A24] px-4 py-3"
+      className="mt-4 flex w-full items-center justify-between rounded-[16px] border border-hd-gold/30 bg-[#141A24] px-4 py-3"
     >
       <span className="text-[15px] font-semibold">Available</span>
       <span className={cn("h-7 w-12 rounded-full p-1", on ? "bg-[#34C759]" : "bg-[#1B222E]")}>

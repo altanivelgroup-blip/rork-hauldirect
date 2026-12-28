@@ -41,22 +41,22 @@ function DriversDesk({ user, email, auth }: { user: User; email: string; auth: i
       <OperatorBar email={email} active="drivers" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))} />
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">CREW</p>
+          <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">CREW</p>
           <h1 className="mt-2 text-[32px] font-bold tracking-tight">Drivers</h1>
           <p className="mt-2 max-w-[52ch] text-[14px] text-[#F4F1EA]/55">
             A driver signs in at their own address and only sees loads you offer or assign. They never see the customer inbox.
           </p>
           {query.isPending ? (
-            <Loader2 className="mt-8 size-6 animate-spin text-[#C9A24B]" />
+            <Loader2 className="mt-8 size-6 animate-spin text-hd-gold" />
           ) : (
             <ul className="mt-6 flex flex-col gap-3">
               {(query.data?.drivers ?? []).length === 0 && (
-                <li className="rounded-[16px] border border-dashed border-[#C9A24B]/30 p-5 text-[14px] text-[#F4F1EA]/55">
+                <li className="rounded-[16px] border border-dashed border-hd-gold/30 p-5 text-[14px] text-[#F4F1EA]/55">
                   No drivers yet. Add one, then share the driver sign-in address.
                 </li>
               )}
               {query.data?.drivers.map((driver) => (
-                <li key={driver.id} className="flex items-center justify-between gap-3 rounded-[16px] border border-[#C9A24B]/25 bg-[#141A24] p-4">
+                <li key={driver.id} className="flex items-center justify-between gap-3 rounded-[16px] border border-hd-gold/25 bg-[#141A24] p-4">
                   <div>
                     <p className="font-semibold">{driver.name}</p>
                     <p className="text-[13px] text-[#F4F1EA]/55">{driver.email}</p>
@@ -74,7 +74,7 @@ function DriversDesk({ user, email, auth }: { user: User; email: string; auth: i
                           body: JSON.stringify({ action: "active", id: driver.id, active: !driver.active }),
                         }).then(() => query.refetch())
                       }
-                      className="text-[12px] font-semibold text-[#E8C979]"
+                      className="text-[12px] font-semibold text-hd-gold-hi"
                     >
                       {driver.active ? "Deactivate" : "Reactivate"}
                     </button>
@@ -111,7 +111,7 @@ function AddDriver({ user, onDone }: { user: User; onDone: () => void }) {
     }
   }
   return (
-    <form onSubmit={submit} className="rounded-[18px] border border-[#C9A24B]/30 bg-[#141A24] p-5 lg:sticky lg:top-4 lg:self-start">
+    <form onSubmit={submit} className="rounded-[18px] border border-hd-gold/30 bg-[#141A24] p-5 lg:sticky lg:top-4 lg:self-start">
       <h2 className="text-[18px] font-semibold">Add a driver</h2>
       <p className="mt-1 text-[13px] text-[#F4F1EA]/50">They sign in with this email and the password you choose. You can change it later in Firebase.</p>
       <div className="mt-4 flex flex-col gap-3">

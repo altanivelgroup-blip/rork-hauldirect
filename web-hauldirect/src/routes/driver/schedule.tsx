@@ -35,14 +35,14 @@ function Schedule({ user }: { user: User }) {
       <DriverMark />
       <h1 className="mt-6 text-[30px] font-bold">Schedule</h1>
       {board.isPending ? (
-        <Loader2 className="mt-8 size-5 animate-spin text-[#C9A24B]" />
+        <Loader2 className="mt-8 size-5 animate-spin text-hd-gold" />
       ) : dates.length === 0 ? (
         <p className="mt-6 text-[14px] text-[#F4F1EA]/55">Nothing assigned yet.</p>
       ) : (
         <div className="mt-5 flex flex-col gap-5">
           {dates.map((date) => (
             <section key={date}>
-              <h2 className="text-[13px] font-semibold tracking-wider text-[#E8C979]">{formatPickupDate(date)}</h2>
+              <h2 className="text-[13px] font-semibold tracking-wider text-hd-gold-hi">{formatPickupDate(date)}</h2>
               <ul className="mt-2 flex flex-col gap-2">
                 {groups.get(date)?.map((job) => (
                   <li key={job.id}>

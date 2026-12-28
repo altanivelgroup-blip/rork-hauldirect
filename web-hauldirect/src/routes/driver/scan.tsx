@@ -47,8 +47,8 @@ function Scan({ user }: { user: import("firebase/auth").User }) {
         />
       </div>
       {miss && (
-        <div className="mt-4 rounded-[16px] border border-[#C9A24B]/30 bg-[#141A24] p-4">
-          <p className="font-mono text-[14px] text-[#E8C979]">{miss.vin}</p>
+        <div className="mt-4 rounded-[16px] border border-hd-gold/30 bg-[#141A24] p-4">
+          <p className="font-mono text-[14px] text-hd-gold-hi">{miss.vin}</p>
           <p className="mt-1 text-[14px]">{miss.label}</p>
           <p className="mt-2 text-[13px] text-[#F4F1EA]/55">This VIN isn't on a transport assigned to you.</p>
           <GoldButton className="mt-4" type="button" onClick={() => setMiss(null)}>
