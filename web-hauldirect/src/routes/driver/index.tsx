@@ -55,6 +55,9 @@ function Home({ user, name, available }: { user: User; name: string; available: 
           <span className={cn("block size-5 rounded-full bg-[#F4F1EA] transition-transform", on && "translate-x-5")} />
         </span>
       </button>
+      <Link to="/dashboard" className="mt-4 block rounded-[16px] border border-[#C9A24B]/40 bg-[#141A24] px-4 py-3 text-[15px] font-semibold text-[#E8C979]">
+        Dispatch Dashboard →
+      </Link>
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Tile to="/driver/offers" icon={ClipboardList} label="Load Offers" detail={offers ? `${offers} waiting` : "None waiting"} />
         <Tile to="/driver/schedule" icon={CalendarDays} label="Schedule" detail="Your days" />

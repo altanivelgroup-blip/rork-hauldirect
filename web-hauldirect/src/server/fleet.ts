@@ -1,0 +1,366 @@
+import { DATE_PATTERN, TIME_PATTERN } from "@/lib/haul";
+import type { DriverProfile } from "@/lib/haul";
+import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, emptySignoff, ratePerMileCents } from "@/lib/fleet";
+import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
+import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
+import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
+import { noStoreJson } from "@/server/operator-auth";
+import { deletePrefix, fsCreate, fsDelete, fsGet, fsList, num, putFile, str, withTx } from "@/server/store";
+import type { FieldValue, FsDoc } from "@/server/store";
+
+// Self-dispatch fleet. Its own collections, so customer transportRequests and calendar capacity are never touched.
+const LOADS = "fleetLoads";
+const UNITS = "fleetUnits";
+
+type Account = NonNullable<ReturnType<typeof serviceAccount>>;
+
+export type FleetUser =
+  | { role: "owner"; email: string }
+  | { role: "driver"; email: string; driver: DriverProfile };
+
+// Operators own the fleet. Active drivers see and update only loads assigned to them.
+export async function authorizeFleet(
+  request: Request,
+): Promise<{ ok: true; user: FleetUser; account: Account } | { ok: false; response: Response }> {
+  const deny = (error: string, code: string, status: number) => ({
+    ok: false as const,
+    response: noStoreJson({ ok: false, error, code }, status),
+  });
+  const token = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (!token) return deny("Sign in to open the dashboard.", "signed_out", 401);
+  const check = await checkFirebaseIdToken(token);
+  if (!check.ok) return deny("Your session expired. Sign in again.", "session_expired", 401);
+  const account = serviceAccount();
+  if (!account) return deny("The dashboard isn't connected yet.", "demo", 409);
+  const email = check.operator.email;
+  if (operatorEmails().has(email)) return { ok: true, account, user: { role: "owner", email } };
+  const driver = await driverByEmail(account, email);
+  if (!driver) return deny(`${email} doesn't have dashboard access.`, "no_access", 403);
+  return { ok: true, account, user: { role: "driver", email, driver } };
+}
+
+function signoffs(doc: FsDoc): Record<Phase, Signoff> {
+  try {
+    const raw = JSON.parse(str(doc, "signoffsJson") || "{}") as Partial<Record<Phase, Signoff>>;
+    return { pickup: { ...emptySignoff(), ...raw.pickup }, delivery: { ...emptySignoff(), ...raw.delivery } };
+  } catch (error) {
+    console.error("bad signoffsJson", doc.id, error);
+    return { pickup: emptySignoff(), delivery: emptySignoff() };
+  }
+}
+
+function toLoad(doc: FsDoc): FleetLoad {
+  const s = (key: string) => str(doc, key);
+  return {
+    id: doc.id,
+    reference: s("reference"),
+    originCity: s("originCity"),
+    originState: s("originState"),
+    destCity: s("destCity"),
+    destState: s("destState"),
+    pickupDate: s("pickupDate"),
+    pickupStart: s("pickupStart"),
+    pickupEnd: s("pickupEnd"),
+    deliveryDate: s("deliveryDate"),
+    deliveryStart: s("deliveryStart"),
+    deliveryEnd: s("deliveryEnd"),
+    equipment: EQUIPMENT.find((e) => e === s("equipment")) ?? "wedge3",
+    vin: s("vin"),
+    year: s("year"),
+    make: s("make"),
+    model: s("model"),
+    commodity: s("commodity"),
+    rateCents: num(doc, "rateCents"),
+    loadedMiles: num(doc, "loadedMiles"),
+    deadheadMiles: num(doc, "deadheadMiles"),
+    truckId: s("truckId"),
+    driverId: s("driverId"),
+    status: LOAD_STATUSES.find((v) => v === s("status")) ?? "booked",
+    ...signoffs(doc),
+  };
+}
+
+function toUnit(doc: FsDoc, loads: FleetLoad[]): FleetUnit {
+  return {
+    id: doc.id,
+    kind: str(doc, "kind") === "trailer" ? "trailer" : "truck",
+    unitNumber: str(doc, "unitNumber"),
+    specs: str(doc, "specs"),
+    status: str(doc, "status") === "maintenance" ? "maintenance" : "available",
+    driverId: str(doc, "driverId"),
+    onLoad: loads.some((load) => load.truckId === doc.id && load.status !== "delivered"),
+  };
+}
+
+export async function snapshot(account: Account, user: FleetUser): Promise<FleetSnapshot> {
+  const [loadDocs, unitDocs] = await Promise.all([fsList(account, LOADS, 1000), fsList(account, UNITS, 200)]);
+  const all = loadDocs.map(toLoad).sort((a, b) => a.pickupDate.localeCompare(b.pickupDate));
+  const units = unitDocs.map((doc) => toUnit(doc, all)).sort((a, b) => a.unitNumber.localeCompare(b.unitNumber));
+
+  if (user.role === "driver") {
+    const loads = all.filter((load) => load.driverId === user.driver.id);
+    const mine = new Set(loads.map((load) => load.truckId));
+    return {
+      me: { role: "driver", driverId: user.driver.id, name: user.driver.name },
+      units: units.filter((unit) => mine.has(unit.id) || unit.driverId === user.driver.id),
+      loads,
+      drivers: [{ id: user.driver.id, name: user.driver.name }],
+      kpis: null,
+    };
+  }
+
+  const drivers = (await listDrivers(account)).filter((d) => d.active).map((d) => ({ id: d.id, name: d.name }));
+  const since = Date.now() - 30 * 86_400_000;
+  const recent = new Set(
+    loadDocs.filter((doc) => str(doc, "status") === "delivered" && Date.parse(str(doc, "deliveredAt")) >= since).map((d) => d.id),
+  );
+  const active = all.filter((load) => load.status !== "delivered");
+  const rated = all.filter((load) => load.status !== "delivered" || recent.has(load.id));
+  const miles = rated.reduce((sum, l) => sum + l.loadedMiles + l.deadheadMiles, 0);
+  return {
+    me: { role: "owner", driverId: OWNER_DRIVER, name: user.email },
+    units,
+    loads: all,
+    drivers,
+    kpis: {
+      activeLoads: active.length,
+      availableTrucks: units.filter((u) => u.kind === "truck" && u.status === "available" && !u.onLoad).length,
+      gross30Cents: all.filter((l) => recent.has(l.id)).reduce((sum, l) => sum + l.rateCents, 0),
+      avgRatePerMileCents: ratePerMileCents({
+        rateCents: rated.reduce((sum, l) => sum + l.rateCents, 0),
+        loadedMiles: miles,
+        deadheadMiles: 0,
+      }),
+    },
+  };
+}
+
+function text(body: Record<string, unknown>, key: string, max: number): string {
+  const value = body[key];
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function invalid(message: string): never {
+  throw new DispatchError(message, "invalid", 422);
+}
+
+function whole(body: Record<string, unknown>, key: string, max: number): number {
+  const value = Number(body[key] ?? 0);
+  if (!Number.isInteger(value) || value < 0 || value > max) invalid(`Check ${key}.`);
+  return value;
+}
+
+function requireOwner(user: FleetUser): asserts user is Extract<FleetUser, { role: "owner" }> {
+  if (user.role !== "owner") throw new DispatchError("Only the owner can do that.", "forbidden", 403);
+}
+
+async function checkAssignment(account: Account, truckId: string, driverId: string, currentTruck = "") {
+  const truck = truckId ? await fsGet(account, UNITS, truckId) : null;
+  if (!truck || str(truck, "kind") !== "truck") invalid("Choose a truck.");
+  if (str(truck, "status") === "maintenance" && truckId !== currentTruck) invalid("That truck is in the shop.");
+  if (driverId !== OWNER_DRIVER) {
+    const drivers = await listDrivers(account);
+    if (!drivers.some((d) => d.id === driverId && d.active)) invalid("Choose a driver.");
+  }
+}
+
+function testRunOf(body: Record<string, unknown>): string {
+  return body.testRun === "dispatch-preview" ? "dispatch-preview" : "";
+}
+
+async function createLoad(account: Account, body: Record<string, unknown>, email: string) {
+  const originState = text(body, "originState", 2).toUpperCase();
+  const destState = text(body, "destState", 2).toUpperCase();
+  const originCity = text(body, "originCity", 60);
+  const destCity = text(body, "destCity", 60);
+  if (!originCity || !destCity || !/^[A-Z]{2}$/.test(originState) || !/^[A-Z]{2}$/.test(destState)) {
+    invalid("Enter both cities and two-letter states.");
+  }
+  const pickupDate = text(body, "pickupDate", 10);
+  const deliveryDate = text(body, "deliveryDate", 10);
+  if (!DATE_PATTERN.test(pickupDate) || !DATE_PATTERN.test(deliveryDate) || deliveryDate < pickupDate) {
+    invalid("Delivery must be on or after pickup.");
+  }
+  const windows: Record<string, string> = {};
+  for (const key of ["pickupStart", "pickupEnd", "deliveryStart", "deliveryEnd"]) {
+    const value = text(body, key, 5);
+    if (value && !TIME_PATTERN.test(value)) invalid("Use a 24-hour time, like 14:30.");
+    windows[key] = value;
+  }
+  const equipment = EQUIPMENT.find((e) => e === body.equipment);
+  if (!equipment) invalid("Choose the equipment type.");
+  const vin = text(body, "vin", 17).toUpperCase();
+  if (vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) invalid("A VIN is 17 letters and numbers, with no I, O, or Q.");
+  const rateCents = whole(body, "rateCents", 100_000_000);
+  const loadedMiles = whole(body, "loadedMiles", 20_000);
+  if (rateCents === 0 || loadedMiles === 0) invalid("Enter the gross rate and loaded miles.");
+  const truckId = text(body, "truckId", 100);
+  const driverId = text(body, "driverId", 100);
+  await checkAssignment(account, truckId, driverId);
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const reference = "FL-" + [...bytes].map((b) => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[b % 32]).join("");
+  const fields: Record<string, FieldValue> = {
+    reference,
+    originCity,
+    originState,
+    destCity,
+    destState,
+    pickupDate,
+    deliveryDate,
+    ...windows,
+    equipment,
+    vin,
+    year: text(body, "year", 4),
+    make: text(body, "make", 40),
+    model: text(body, "model", 60),
+    commodity: text(body, "commodity", 120),
+    rateCents,
+    loadedMiles,
+    deadheadMiles: whole(body, "deadheadMiles", 20_000),
+    truckId,
+    driverId,
+    status: "booked",
+    signoffsJson: "{}",
+    testRun: testRunOf(body),
+    createdBy: email,
+    createdAt: new Date().toISOString(),
+  };
+  await fsCreate(account, LOADS, fields);
+}
+
+// All load edits run in a transaction so double taps and parallel photo uploads can't overwrite each other.
+async function editLoad(
+  account: Account,
+  user: FleetUser,
+  id: string,
+  change: (doc: FsDoc) => Record<string, FieldValue>,
+) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) invalid("Unknown load.");
+  await withTx(account, async (tx) => {
+    const doc = await tx.get(LOADS, id);
+    if (!doc || (user.role === "driver" && str(doc, "driverId") !== user.driver.id)) {
+      throw new DispatchError("That load isn't available.", "not_found", 404);
+    }
+    tx.patch(LOADS, id, change(doc), doc.updateTime);
+  });
+}
+
+export async function fleetAction(account: Account, user: FleetUser, body: Record<string, unknown>) {
+  const action = text(body, "action", 20);
+  const id = text(body, "id", 100);
+
+  if (action === "advance") {
+    const from = text(body, "from", 20) as LoadStatus;
+    await editLoad(account, user, id, (doc): Record<string, FieldValue> => {
+      const current = toLoad(doc).status;
+      const next = LOAD_STATUSES[LOAD_STATUSES.indexOf(current) + 1];
+      if (current !== from || !next) throw new DispatchError("That load already moved on. Refresh.", "stale");
+      return next === "delivered" ? { status: next, deliveredAt: new Date().toISOString() } : { status: next };
+    });
+    return;
+  }
+
+  requireOwner(user);
+  if (action === "createLoad") return createLoad(account, body, user.email);
+  if (action === "assign") {
+    const truckId = text(body, "truckId", 100);
+    const driverId = text(body, "driverId", 100);
+    const load = await fsGet(account, LOADS, id);
+    await checkAssignment(account, truckId, driverId, str(load, "truckId"));
+    await editLoad(account, user, id, (doc) => {
+      if (str(doc, "status") === "delivered") throw new DispatchError("Delivered loads can't be reassigned.", "locked");
+      return { truckId, driverId };
+    });
+    return;
+  }
+  if (action === "addUnit") {
+    const kind = body.kind === "trailer" ? "trailer" : "truck";
+    const unitNumber = text(body, "unitNumber", 20);
+    if (!unitNumber) invalid("Enter a unit number.");
+    const units = await fsList(account, UNITS, 200);
+    if (units.some((u) => str(u, "kind") === kind && str(u, "unitNumber").toLowerCase() === unitNumber.toLowerCase())) {
+      invalid("That unit number is already on the roster.");
+    }
+    await fsCreate(account, UNITS, {
+      kind,
+      unitNumber,
+      specs: text(body, "specs", 120),
+      status: "available",
+      driverId: text(body, "driverId", 100),
+      testRun: testRunOf(body),
+      createdAt: new Date().toISOString(),
+    });
+    return;
+  }
+  if (action === "unitStatus") {
+    const status = body.status === "maintenance" ? "maintenance" : "available";
+    await withTx(account, async (tx) => {
+      const doc = await tx.get(UNITS, id);
+      if (!doc) throw new DispatchError("That unit isn't on the roster.", "not_found", 404);
+      tx.patch(UNITS, id, { status }, doc.updateTime);
+    });
+    return;
+  }
+  if (action === "deleteTest") {
+    for (const collection of [LOADS, UNITS]) {
+      const doc = await fsGet(account, collection, id);
+      if (!doc) continue;
+      if (str(doc, "testRun") !== "dispatch-preview") throw new DispatchError("Only test records can be deleted.", "forbidden", 403);
+      if (collection === LOADS) {
+        const all = signoffs(doc);
+        const keys = [all.pickup, all.delivery].flatMap((s) => [s.signatureKey, ...s.photos.map((p) => p.key)]);
+        await deletePrefix(keys.filter(Boolean));
+      }
+      await fsDelete(account, collection, id);
+    }
+    return;
+  }
+  invalid("Unknown action.");
+}
+
+export async function saveFleetFile(
+  account: Account,
+  user: FleetUser,
+  input: { id: string; phase: Phase; kind: "photo" | "signature"; signerName: string; file: File },
+) {
+  const { id, phase, kind, file } = input;
+  if (file.size > 4_500_000) throw new DispatchError("That photo is too large.", "too_large", 413);
+  if (file.type !== (kind === "signature" ? "image/png" : "image/jpeg")) invalid("Unsupported image type.");
+  if (kind === "signature" && input.signerName.trim().length < 2) invalid("Enter the signer's name.");
+  const guard = (doc: FsDoc) => {
+    const all = signoffs(doc);
+    if (all[phase].signedAt) throw new DispatchError("That sign-off is already signed.", "locked");
+    const status = toLoad(doc).status;
+    if (phase === "delivery" && status !== "in_transit" && status !== "delivered") {
+      invalid("Delivery sign-off opens once the load is in transit.");
+    }
+    if (kind === "photo" && all[phase].photos.length >= 12) invalid("12 photos is the limit.");
+    return all;
+  };
+  const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
+  if (!doc || (user.role === "driver" && str(doc, "driverId") !== user.driver.id)) {
+    throw new DispatchError("That load isn't available.", "not_found", 404);
+  }
+  guard(doc);
+  const fileId = crypto.randomUUID();
+  const key = `fleet/${id}/${phase}/${fileId}.${kind === "signature" ? "png" : "jpg"}`;
+  await putFile(key, await file.arrayBuffer(), file.type);
+  const at = new Date().toISOString();
+  await editLoad(account, user, id, (fresh) => {
+    const all = guard(fresh);
+    all[phase] =
+      kind === "signature"
+        ? { ...all[phase], signerName: input.signerName.trim().slice(0, 80), signedAt: at, signatureKey: key }
+        : { ...all[phase], photos: [...all[phase].photos, { id: fileId, key, by: user.email, at }] };
+    return { signoffsJson: JSON.stringify(all) };
+  });
+}
+
+// Returns the key only when the caller may see this load and the key belongs to it.
+export async function fleetFileKey(account: Account, user: FleetUser, id: string, key: string): Promise<string | null> {
+  const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
+  if (!doc || (user.role === "driver" && str(doc, "driverId") !== user.driver.id)) return null;
+  const all = signoffs(doc);
+  const keys = [all.pickup, all.delivery].flatMap((s) => [s.signatureKey, ...s.photos.map((p) => p.key)]);
+  return key && keys.includes(key) ? key : null;
+}

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarDays, Loader2, LogOut, Truck, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, Loader2, LogOut, Truck, Users } from "lucide-react";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 
@@ -47,6 +47,7 @@ export function OperatorBar({
     { id: "requests" as const, to: "/operator" as const, label: "Requests", icon: Truck },
     { id: "schedule" as const, to: "/operator/schedule" as const, label: "Schedule", icon: CalendarDays },
     { id: "drivers" as const, to: "/operator/drivers" as const, label: "Drivers", icon: Users },
+    { id: "dashboard" as const, to: "/dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
   ];
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 py-2">

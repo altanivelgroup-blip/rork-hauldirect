@@ -1,0 +1,87 @@
+// Shared shapes for the Shipper & Self-Dispatch dashboard. The iOS app decodes the same JSON.
+
+export const EQUIPMENT = ["wedge3", "gooseneck40", "hotshot", "dryvan", "semi"] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+
+export const LOAD_STATUSES = ["booked", "en_route", "in_transit", "delivered"] as const;
+export type LoadStatus = (typeof LOAD_STATUSES)[number];
+
+export const OWNER_DRIVER = "owner";
+
+export type Phase = "pickup" | "delivery";
+export type SignoffPhoto = { id: string; key: string; by: string; at: string };
+export type Signoff = { photos: SignoffPhoto[]; signerName: string; signedAt: string; signatureKey: string };
+
+export type FleetUnit = {
+  id: string;
+  kind: "truck" | "trailer";
+  unitNumber: string;
+  specs: string;
+  status: "available" | "maintenance";
+  driverId: string;
+  onLoad: boolean;
+};
+
+export type FleetLoad = {
+  id: string;
+  reference: string;
+  originCity: string;
+  originState: string;
+  destCity: string;
+  destState: string;
+  pickupDate: string;
+  pickupStart: string;
+  pickupEnd: string;
+  deliveryDate: string;
+  deliveryStart: string;
+  deliveryEnd: string;
+  equipment: Equipment;
+  vin: string;
+  year: string;
+  make: string;
+  model: string;
+  commodity: string;
+  rateCents: number;
+  loadedMiles: number;
+  deadheadMiles: number;
+  truckId: string;
+  driverId: string;
+  status: LoadStatus;
+  pickup: Signoff;
+  delivery: Signoff;
+};
+
+export type FleetDriver = { id: string; name: string };
+
+export type FleetKpis = {
+  activeLoads: number;
+  availableTrucks: number;
+  gross30Cents: number;
+  avgRatePerMileCents: number;
+};
+
+export type FleetSnapshot = {
+  me: { role: "owner" | "driver"; driverId: string; name: string };
+  units: FleetUnit[];
+  loads: FleetLoad[];
+  drivers: FleetDriver[];
+  kpis: FleetKpis | null;
+};
+
+export function emptySignoff(): Signoff {
+  return { photos: [], signerName: "", signedAt: "", signatureKey: "" };
+}
+
+export function ratePerMileCents(load: Pick<FleetLoad, "rateCents" | "loadedMiles" | "deadheadMiles">): number {
+  const miles = load.loadedMiles + load.deadheadMiles;
+  return miles > 0 ? Math.round(load.rateCents / miles) : 0;
+}
+
+export function money(cents: number, decimals = 0): string {
+  return (cents / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}

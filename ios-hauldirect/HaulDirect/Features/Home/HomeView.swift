@@ -10,6 +10,7 @@ struct HomeView: View {
     @AppStorage("hd.driverAvailable") private var isAvailable = false
     @State private var showNotifications = false
     @State private var path = NavigationPath()
+    @AppStorage("hd.lang") private var lang: FleetLang = .device
 
     private var isWide: Bool { sizeClass == .regular }
 
@@ -27,6 +28,7 @@ struct HomeView: View {
                     hero
                     VStack(spacing: 14) {
                         tiles
+                        dashboardCard
                         availabilityCard
                         nextPickupCard
                     }
@@ -46,6 +48,7 @@ struct HomeView: View {
                 switch route {
                 case .qrCard: MyQRCardView()
                 case .messages: MessagesPlaceholderView()
+                case .dashboard: DashboardView()
                 }
             }
             .sheet(isPresented: $showNotifications) { NotificationsView() }
@@ -113,6 +116,29 @@ struct HomeView: View {
                 path.append(HomeRoute.messages)
             }
         }
+    }
+
+    private var dashboardCard: some View {
+        Button {
+            path.append(HomeRoute.dashboard)
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "truck.box.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(HD.goldGradient)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(lang("entry")).font(.headline).foregroundStyle(HD.text)
+                    Text(lang("entrySub")).font(.subheadline).foregroundStyle(HD.silver)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HD.silver.opacity(0.8))
+            }
+            .hdCard()
+        }
+        .buttonStyle(PressableStyle())
     }
 
     private var availabilityCard: some View {
@@ -223,7 +249,7 @@ struct HomeView: View {
 }
 
 enum HomeRoute: Hashable {
-    case qrCard, messages
+    case qrCard, messages, dashboard
 }
 
 struct DashboardTile: View {

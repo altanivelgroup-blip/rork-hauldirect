@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiAvailabilityRouteImport } from './routes/api/availability'
@@ -33,6 +34,8 @@ import { Route as TrackTokenRouteImport } from './routes/track/$token'
 import { Route as ApiDriverBoardRouteImport } from './routes/api/driver/board'
 import { Route as ApiDriverInspectionRouteImport } from './routes/api/driver/inspection'
 import { Route as ApiDriverMeRouteImport } from './routes/api/driver/me'
+import { Route as ApiFleetIndexRouteImport } from './routes/api/fleet/index'
+import { Route as ApiFleetFileRouteImport } from './routes/api/fleet/file'
 import { Route as ApiOperatorDriversRouteImport } from './routes/api/operator/drivers'
 import { Route as ApiOperatorJobsRouteImport } from './routes/api/operator/jobs'
 import { Route as ApiOperatorMeRouteImport } from './routes/api/operator/me'
@@ -47,6 +50,11 @@ import { Route as OperatorJobsIdRouteImport } from './routes/operator/jobs/$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -164,6 +172,16 @@ const ApiDriverMeRoute = ApiDriverMeRouteImport.update({
   path: '/api/driver/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFleetIndexRoute = ApiFleetIndexRouteImport.update({
+  id: '/api/fleet/',
+  path: '/api/fleet/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFleetFileRoute = ApiFleetFileRouteImport.update({
+  id: '/api/fleet/file',
+  path: '/api/fleet/file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOperatorDriversRoute = ApiOperatorDriversRouteImport.update({
   id: '/api/operator/drivers',
   path: '/api/operator/drivers',
@@ -217,6 +235,7 @@ const OperatorJobsIdRoute = OperatorJobsIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/availability': typeof ApiAvailabilityRoute
@@ -240,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/api/driver/board': typeof ApiDriverBoardRoute
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -250,9 +270,11 @@ export interface FileRoutesByFullPath {
   '/driver/inspect/$id': typeof DriverInspectIdRoute
   '/driver/jobs/$id': typeof DriverJobsIdRoute
   '/operator/jobs/$id': typeof OperatorJobsIdRoute
+  '/api/fleet/': typeof ApiFleetIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/availability': typeof ApiAvailabilityRoute
@@ -276,6 +298,7 @@ export interface FileRoutesByTo {
   '/api/driver/board': typeof ApiDriverBoardRoute
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -286,10 +309,12 @@ export interface FileRoutesByTo {
   '/driver/inspect/$id': typeof DriverInspectIdRoute
   '/driver/jobs/$id': typeof DriverJobsIdRoute
   '/operator/jobs/$id': typeof OperatorJobsIdRoute
+  '/api/fleet': typeof ApiFleetIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/availability': typeof ApiAvailabilityRoute
@@ -313,6 +338,7 @@ export interface FileRoutesById {
   '/api/driver/board': typeof ApiDriverBoardRoute
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
+  '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -323,11 +349,13 @@ export interface FileRoutesById {
   '/driver/inspect/$id': typeof DriverInspectIdRoute
   '/driver/jobs/$id': typeof DriverJobsIdRoute
   '/operator/jobs/$id': typeof OperatorJobsIdRoute
+  '/api/fleet/': typeof ApiFleetIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/dashboard'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/availability'
@@ -351,6 +379,7 @@ export interface FileRouteTypes {
     | '/api/driver/board'
     | '/api/driver/inspection'
     | '/api/driver/me'
+    | '/api/fleet/file'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -361,9 +390,11 @@ export interface FileRouteTypes {
     | '/driver/inspect/$id'
     | '/driver/jobs/$id'
     | '/operator/jobs/$id'
+    | '/api/fleet/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/dashboard'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/availability'
@@ -387,6 +418,7 @@ export interface FileRouteTypes {
     | '/api/driver/board'
     | '/api/driver/inspection'
     | '/api/driver/me'
+    | '/api/fleet/file'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -397,9 +429,11 @@ export interface FileRouteTypes {
     | '/driver/inspect/$id'
     | '/driver/jobs/$id'
     | '/operator/jobs/$id'
+    | '/api/fleet'
   id:
     | '__root__'
     | '/'
+    | '/dashboard'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/availability'
@@ -423,6 +457,7 @@ export interface FileRouteTypes {
     | '/api/driver/board'
     | '/api/driver/inspection'
     | '/api/driver/me'
+    | '/api/fleet/file'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -433,10 +468,12 @@ export interface FileRouteTypes {
     | '/driver/inspect/$id'
     | '/driver/jobs/$id'
     | '/operator/jobs/$id'
+    | '/api/fleet/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardRoute: typeof DashboardRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiAvailabilityRoute: typeof ApiAvailabilityRoute
@@ -460,6 +497,7 @@ export interface RootRouteChildren {
   ApiDriverBoardRoute: typeof ApiDriverBoardRoute
   ApiDriverInspectionRoute: typeof ApiDriverInspectionRoute
   ApiDriverMeRoute: typeof ApiDriverMeRoute
+  ApiFleetFileRoute: typeof ApiFleetFileRoute
   ApiOperatorDriversRoute: typeof ApiOperatorDriversRoute
   ApiOperatorJobsRoute: typeof ApiOperatorJobsRoute
   ApiOperatorMeRoute: typeof ApiOperatorMeRoute
@@ -470,6 +508,7 @@ export interface RootRouteChildren {
   DriverInspectIdRoute: typeof DriverInspectIdRoute
   DriverJobsIdRoute: typeof DriverJobsIdRoute
   OperatorJobsIdRoute: typeof OperatorJobsIdRoute
+  ApiFleetIndexRoute: typeof ApiFleetIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -479,6 +518,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -642,6 +688,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDriverMeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fleet/': {
+      id: '/api/fleet/'
+      path: '/api/fleet'
+      fullPath: '/api/fleet/'
+      preLoaderRoute: typeof ApiFleetIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/fleet/file': {
+      id: '/api/fleet/file'
+      path: '/api/fleet/file'
+      fullPath: '/api/fleet/file'
+      preLoaderRoute: typeof ApiFleetFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/operator/drivers': {
       id: '/api/operator/drivers'
       path: '/api/operator/drivers'
@@ -717,6 +777,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardRoute: DashboardRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiAvailabilityRoute: ApiAvailabilityRoute,
@@ -740,6 +801,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDriverBoardRoute: ApiDriverBoardRoute,
   ApiDriverInspectionRoute: ApiDriverInspectionRoute,
   ApiDriverMeRoute: ApiDriverMeRoute,
+  ApiFleetFileRoute: ApiFleetFileRoute,
   ApiOperatorDriversRoute: ApiOperatorDriversRoute,
   ApiOperatorJobsRoute: ApiOperatorJobsRoute,
   ApiOperatorMeRoute: ApiOperatorMeRoute,
@@ -750,6 +812,7 @@ const rootRouteChildren: RootRouteChildren = {
   DriverInspectIdRoute: DriverInspectIdRoute,
   DriverJobsIdRoute: DriverJobsIdRoute,
   OperatorJobsIdRoute: OperatorJobsIdRoute,
+  ApiFleetIndexRoute: ApiFleetIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
