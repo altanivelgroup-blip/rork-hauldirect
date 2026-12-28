@@ -6,7 +6,7 @@
     "moduleResolution": "bundler",
     "moduleDetection": "force",
     "jsx": "react-jsx",
-    "types": ["vite/client", "vitest/globals", "@cloudflare/workers-types"],
+    "types": ["vite/client", "vitest/globals", "node"],
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "noEmit": true,

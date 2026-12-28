@@ -23,3 +23,10 @@ pnpm-debug.log*
 
 # macOS
 .DS_Store
+
+# Vercel and Nitro
+.vercel
+.output
+.nitro
+.env.*
+!.env.example

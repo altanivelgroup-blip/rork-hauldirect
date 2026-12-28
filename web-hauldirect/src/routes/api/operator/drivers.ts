@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { env } from "cloudflare:workers";
 
 import { readJson } from "@/server/api-input";
 import { createDriver, dispatchResponse, listDrivers, setDriverActive } from "@/server/dispatch";
@@ -39,7 +38,7 @@ export const Route = createFileRoute("/api/operator/drivers")({
           if (name.length < 2) return noStoreJson({ ok: false, error: "Enter the driver's name." }, 422);
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return noStoreJson({ ok: false, error: "Enter a valid email." }, 422);
           if (password.length < 8) return noStoreJson({ ok: false, error: "The initial password needs at least 8 characters." }, 422);
-          const apiKey = typeof env.FIREBASE_WEB_API_KEY === "string" ? env.FIREBASE_WEB_API_KEY : "";
+          const apiKey = typeof process.env.FIREBASE_WEB_API_KEY === "string" ? process.env.FIREBASE_WEB_API_KEY : "";
           const created = await createDriver(account, apiKey, {
             name,
             email,

@@ -1,8 +1,7 @@
-import { env } from "cloudflare:workers";
 
 import { FIREBASE_PROJECT_ID } from "@/lib/transport-request";
 import { IDENTITY_SCOPE, serviceAccessToken } from "@/server/firebase";
-import type { serviceAccount } from "@/server/firebase";
+import { serviceAccount } from "@/server/firebase";
 
 // Generic Firestore REST and file storage. Every HaulDirect read and write goes through here;
 // browsers never talk to Firestore. Capacity changes use a transaction so two confirms can't take the last slot.
@@ -257,28 +256,54 @@ export class DispatchAbort extends Error {
   }
 }
 
-function fileBucket(): R2Bucket | null {
-  return (env as unknown as { FILES?: R2Bucket }).FILES ?? null;
+// The only permitted storage target is the HaulDirect bucket. Preserve existing object keys.
+// Firebase client rules remain closed: the server uses a scoped Google OAuth access token.
+const STORAGE_BUCKET = "hauldirect-16e5a.firebasestorage.app";
+const STORAGE_SCOPE = "https://www.googleapis.com/auth/devstorage.read_write";
+const objectRoot = `https://storage.googleapis.com/storage/v1/b/${STORAGE_BUCKET}/o`;
+const uploadRoot = `https://storage.googleapis.com/upload/storage/v1/b/${STORAGE_BUCKET}/o`;
+
+async function storageHeaders(): Promise<Headers> {
+  const account = serviceAccount();
+  if (!account) throw new DispatchAbort("File storage isn't connected yet.", "no_files", 503);
+  return new Headers({ authorization: `Bearer ${await serviceAccessToken(account, STORAGE_SCOPE)}` });
+}
+
+function objectUrl(key: string): string {
+  if (!key) throw new Error("Invalid storage object key");
+  return `${objectRoot}/${encodeURIComponent(key)}`;
+}
+
+function storageError(response: Response): never {
+  // Do not log backend response bodies, tokens, or file URLs.
+  throw new DispatchAbort(`File storage request failed (${response.status}).`, "file_storage_error", 503);
 }
 
 export async function putFile(key: string, bytes: ArrayBuffer, contentType: string): Promise<void> {
-  const bucket = fileBucket();
-  if (!bucket) throw new DispatchAbort("File storage isn't connected yet.", "no_files", 503);
-  await bucket.put(key, bytes, { httpMetadata: { contentType } });
+  if (!key) throw new Error("Invalid storage object key");
+  const headers = await storageHeaders();
+  headers.set("content-type", contentType);
+  const params = new URLSearchParams({ uploadType: "media", name: key });
+  const response = await fetch(`${uploadRoot}?${params}`, {
+    method: "POST", headers, body: bytes, redirect: "error",
+  });
+  if (!response.ok) storageError(response);
 }
 
 export async function getFile(key: string): Promise<{ bytes: ArrayBuffer; contentType: string } | null> {
-  const bucket = fileBucket();
-  if (!bucket) return null;
-  const object = await bucket.get(key);
-  if (!object) return null;
-  return { bytes: await object.arrayBuffer(), contentType: object.httpMetadata?.contentType ?? "application/octet-stream" };
+  const response = await fetch(`${objectUrl(key)}?alt=media`, { headers: await storageHeaders(), redirect: "error" });
+  if (response.status === 404) return null;
+  if (!response.ok) storageError(response);
+  return { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/octet-stream" };
 }
 
 export async function deletePrefix(keys: string[]): Promise<void> {
-  const bucket = fileBucket();
-  if (!bucket || keys.length === 0) return;
-  await bucket.delete(keys);
+  if (!keys.length) return;
+  const headers = await storageHeaders();
+  for (const key of new Set(keys)) {
+    const response = await fetch(objectUrl(key), { method: "DELETE", headers, redirect: "error" });
+    if (response.status !== 404 && !response.ok) storageError(response);
+  }
 }
 
 // Creates a Firebase Email/Password user with the web API key. If the email already exists, the driver
