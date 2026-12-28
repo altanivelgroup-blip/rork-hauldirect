@@ -1,13 +1,15 @@
 import SwiftUI
 
 private enum FleetSheet: Identifiable {
-    case newLoad
+    case newLoad(String)
+    case invoice(String)
     case newUnit(String)
     case signoff(String)
 
     var id: String {
         switch self {
-        case .newLoad: "load"
+        case .newLoad(let leadId): "load-\(leadId)"
+        case .invoice(let loadId): "invoice-\(loadId)"
         case .newUnit(let kind): "unit-\(kind)"
         case .signoff(let loadId): "sign-\(loadId)"
         }
@@ -58,6 +60,13 @@ struct DashboardView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    MyQRCardView()
+                } label: {
+                    Label(lang("myCard"), systemImage: "qrcode")
+                }
+            }
             if store.isSignedIn {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(lang("signOut"), systemImage: "rectangle.portrait.and.arrow.right") { store.signOut() }
@@ -73,10 +82,12 @@ struct DashboardView: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
-            case .newLoad:
+            case .newLoad(let leadId):
                 if let data = store.snapshot {
-                    FleetLoadForm(store: store, lang: lang, data: data, single: !isFleet(data))
+                    FleetLoadForm(store: store, lang: lang, data: data, single: !isFleet(data), lead: data.leads?.first { $0.id == leadId })
                 }
+            case .invoice(let loadId):
+                FleetInvoiceView(store: store, lang: lang, loadId: loadId)
             case .newUnit(let kind):
                 if let data = store.snapshot {
                     FleetUnitForm(store: store, lang: lang, data: data, kind: kind)
@@ -132,7 +143,7 @@ struct DashboardView: View {
                 .frame(maxWidth: .infinity)
                 .hdCard()
             } else {
-                Button(lang("createLoad"), systemImage: "plus") { sheet = .newLoad }
+                Button(lang("createLoad"), systemImage: "plus") { sheet = .newLoad("") }
                     .buttonStyle(GoldButtonStyle())
             }
 
@@ -170,6 +181,8 @@ struct DashboardView: View {
                 .tint(HD.goldHighlight)
             }
         }
+
+        ForEach(data.leads ?? []) { leadCard($0, hasTruck: !trucks.isEmpty) }
 
         SectionHeader(title: lang("board"), symbol: "shippingbox")
         let active = loads.filter { !$0.isDelivered }
@@ -283,6 +296,13 @@ struct DashboardView: View {
                     Text("\(FleetFormat.money(FleetFormat.ratePerMile(rate: load.rateCents, loaded: load.loadedMiles, deadhead: load.deadheadMiles), decimals: 2))/mi")
                         .font(.subheadline.monospacedDigit()).foregroundStyle(HD.goldHighlight)
                 }
+                HStack {
+                    if let invoice = data.invoices?.first(where: { $0.loadId == load.id }) {
+                        pill(lang(invoice.status), invoice.status == "paid" ? HD.success : invoice.status == "overdue" ? HD.danger : HD.goldHighlight)
+                    }
+                    Spacer()
+                    smallButton(lang("invoice"), "doc.text") { sheet = .invoice(load.id) }
+                }
             }
             if !load.isDelivered {
                 Button(lang("next_\(load.status)")) {
@@ -306,39 +326,24 @@ struct DashboardView: View {
         .hdCard()
     }
 
+    private func leadCard(_ lead: FleetLead, hasTruck: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            pill("\(lang("directLead")) · \(lang("pending"))", HD.goldHighlight)
+            Text("\(lead.pickup) → \(lead.delivery)").font(.headline).foregroundStyle(HD.text)
+            Text(lead.cargo).font(.subheadline).foregroundStyle(HD.text)
+            Text([lead.contactName, lead.phone, lead.email].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(HD.silver)
+                .textSelection(.enabled)
+            HStack {
+                smallButton(lang("book"), "checkmark") { sheet = hasTruck ? .newLoad(lead.id) : .newUnit("truck") }
+                smallButton(lang("dismiss"), "xmark") { Task { await store.act("dismissLead", ["id": lead.id]) } }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hdCard()
+    }
+
     private func window(_ start: String, _ end: String) -> String {
         [start, end].filter { !$0.isEmpty }.joined(separator: "–")
-    }
-}
-
-private struct FleetSignInView: View {
-    let store: FleetStore
-    let lang: FleetLang
-    @State private var email = ""
-    @State private var password = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(lang("signInNeeded")).font(.headline).foregroundStyle(HD.text)
-            TextField(lang("email"), text: $email)
-                .textContentType(.username)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .padding(14)
-                .background(HD.canvas, in: .rect(cornerRadius: 14))
-            SecureField(lang("password"), text: $password)
-                .textContentType(.password)
-                .padding(14)
-                .background(HD.canvas, in: .rect(cornerRadius: 14))
-            Button {
-                Task { await store.signIn(email: email, password: password) }
-            } label: {
-                if store.isWorking { ProgressView().tint(.black) } else { Text(lang("signIn")) }
-            }
-            .buttonStyle(GoldButtonStyle())
-            .disabled(email.isEmpty || password.isEmpty || store.isWorking)
-        }
-        .hdCard()
     }
 }

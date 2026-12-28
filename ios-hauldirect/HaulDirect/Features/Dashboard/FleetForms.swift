@@ -5,6 +5,8 @@ struct FleetLoadForm: View {
     let lang: FleetLang
     let data: FleetSnapshot
     let single: Bool
+    var lead: FleetLead?
+    @State private var contact = FleetContact()
     @Environment(\.dismiss) private var dismiss
 
     @State private var originCity = ""
@@ -39,6 +41,9 @@ struct FleetLoadForm: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let lead {
+                    Section(lang("directLead")) { Text("\(lead.pickup) → \(lead.delivery)") }
+                }
                 place(lang("origin"), city: $originCity, state: $originState)
                 place(lang("destination"), city: $destCity, state: $destState)
                 when(lang("pickup"), date: $pickupDate, window: $pickupWindow, start: $pickupStart, end: $pickupEnd)
@@ -80,6 +85,7 @@ struct FleetLoadForm: View {
                         }
                     }
                 }
+                FleetContactSection(contact: $contact, connected: data.sending?.any ?? false, lang: lang)
                 Section {
                     if missing { Text(lang("required")).foregroundStyle(HD.danger) }
                     if let error = store.error { Text(lang(error)).foregroundStyle(HD.danger) }
@@ -101,7 +107,13 @@ struct FleetLoadForm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(lang("cancel")) { dismiss() } } }
         }
-        .onAppear { store.error = nil }
+        .onAppear {
+            store.error = nil
+            if let lead, commodity.isEmpty {
+                commodity = lead.cargo
+                contact = FleetContact(name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang)
+            }
+        }
         .onChange(of: truckId) { _, id in
             if let usual = trucks.first(where: { $0.id == id })?.driverId, !usual.isEmpty { driverId = usual }
         }
@@ -146,7 +158,7 @@ struct FleetLoadForm: View {
         missing = places.contains("") || rateCents <= 0 || (Int(loaded) ?? 0) <= 0 || truck.isEmpty || driver.isEmpty
         guard !missing else { return }
         let time = { (on: Bool, date: Date) in on ? FleetFormat.string(date, "HH:mm") : "" }
-        let ok = await store.act("createLoad", [
+        var fields: [String: Any] = [
             "originCity": places[0], "originState": places[1], "destCity": places[2], "destState": places[3],
             "pickupDate": FleetFormat.string(pickupDate, "yyyy-MM-dd"),
             "pickupStart": time(pickupWindow, pickupStart), "pickupEnd": time(pickupWindow, pickupEnd),
@@ -154,9 +166,10 @@ struct FleetLoadForm: View {
             "deliveryStart": time(deliveryWindow, deliveryStart), "deliveryEnd": time(deliveryWindow, deliveryEnd),
             "equipment": equipment, "vin": vin.uppercased(), "year": year, "make": make, "model": model, "commodity": commodity,
             "rateCents": rateCents, "loadedMiles": Int(loaded) ?? 0, "deadheadMiles": Int(deadhead) ?? 0,
-            "truckId": truck, "driverId": driver,
-        ])
-        if ok { dismiss() }
+            "truckId": truck, "driverId": driver, "leadId": lead?.id ?? "",
+        ]
+        fields.merge(contact.fields) { $1 }
+        if await store.act("createLoad", fields) { dismiss() }
     }
 }
 

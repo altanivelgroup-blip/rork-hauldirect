@@ -55,29 +55,6 @@ struct UpcomingModuleView: View {
     }
 }
 
-struct MyQRCardView: View {
-    @AppStorage("hd.driverName") private var driverName = ""
-    @AppStorage("hd.companyName") private var companyName = ""
-
-    var body: some View {
-        UpcomingModuleView(
-            symbol: "qrcode",
-            title: companyName.isEmpty ? "HaulDirect Business QR" : companyName,
-            summary: "Your permanent QR code will open a public company profile. It isn't generated yet because the profile link must be hosted securely first — a QR pointing nowhere would mislead customers.",
-            milestone: "Coming in Milestone 3",
-            bullets: [
-                "Professional company profile\(driverName.isEmpty ? "" : " for \(driverName)")",
-                "Live driver availability",
-                "Request a quote",
-                "Direct customer messaging",
-            ]
-        )
-        .navigationTitle("My QR Card")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-    }
-}
-
 struct MessagesPlaceholderView: View {
     var body: some View {
         UpcomingModuleView(

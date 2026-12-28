@@ -31,6 +31,9 @@ nonisolated struct FleetLoad: Codable, Sendable, Identifiable {
     var rateCents, loadedMiles, deadheadMiles: Int
     var truckId, driverId, status: String
     var pickup, delivery: FleetSignoff
+    // Optional so the app still opens against a server without invoicing.
+    var contact: FleetContact?
+    var invoiceId: String?
 
     var route: String { "\(originCity), \(originState) → \(destCity), \(destState)" }
     var vehicle: String { [year, make, model].filter { !$0.isEmpty }.joined(separator: " ") }
@@ -47,6 +50,49 @@ nonisolated struct FleetSnapshot: Codable, Sendable {
     var loads: [FleetLoad]
     var drivers: [FleetPerson]
     var kpis: FleetKpis?
+    var invoices: [FleetInvoice]?
+    var leads: [FleetLead]?
+    var profile: CarrierProfile?
+    var sending: FleetSending?
+}
+
+// The JSON shapes from web-hauldirect/src/lib/billing.ts.
+nonisolated struct FleetContact: Codable, Sendable {
+    var name = ""
+    var email = ""
+    var phone = ""
+    var lang = "en"
+    var autoSend = false
+
+    var fields: [String: Any] {
+        ["contactName": name, "contactEmail": email, "contactPhone": phone, "contactLang": lang, "autoSend": autoSend]
+    }
+}
+
+nonisolated struct FleetInvoiceEvent: Codable, Sendable { var type, at, to: String }
+nonisolated struct FleetMessage: Codable, Sendable { var subject, body: String }
+
+nonisolated struct FleetInvoice: Codable, Sendable, Identifiable {
+    var id, number, loadId: String
+    var amountCents: Int
+    var dueDate, status, url: String
+    var events: [FleetInvoiceEvent]
+    var message, reminder: FleetMessage
+}
+
+nonisolated struct FleetLead: Codable, Sendable, Identifiable {
+    var id, pickup, delivery, cargo, contactName, phone, email, lang: String
+}
+
+nonisolated struct CarrierProfile: Codable, Sendable {
+    var companyName, driverName, phone, email, usdot, mc, insurance, equipment, paymentLink: String
+    var slug, url, logoUrl: String
+    var fleetSize: Int
+}
+
+nonisolated struct FleetSending: Codable, Sendable {
+    var email, sms: Bool
+    var any: Bool { email || sms }
 }
 
 nonisolated enum FleetFormat {

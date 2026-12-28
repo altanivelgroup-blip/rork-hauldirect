@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { User } from "firebase/auth";
-import { FileSignature, Loader2, LogOut, Plus, Truck } from "lucide-react";
+import { FileSignature, Loader2, LogOut, Plus, QrCode, ReceiptText, Truck } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Badge, Card, GoldButton, Wordmark } from "@/components/hd/brand";
 import { SelectInput } from "@/components/hd/fields";
+import { CardPanel, InvoiceBadge, InvoicePanel } from "@/components/hd/fleet/billing";
 import { Drawer, DriverOptions, LoadForm, SignoffSection, UnitForm, driverName, translator } from "@/components/hd/fleet/forms";
 import type { Act, T } from "@/components/hd/fleet/forms";
 import { operatorFetch } from "@/components/hd/operator-shell";
@@ -48,6 +49,9 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const [fleetWanted, setFleetWanted] = useState(false);
   const [truckFilter, setTruckFilter] = useState("");
   const [driverFilter, setDriverFilter] = useState("");
+  const [invoiceLoadId, setInvoiceLoadId] = useState("");
+  const [cardOpen, setCardOpen] = useState(false);
+  const [leadId, setLeadId] = useState("");
 
   const apply = (next: FleetSnapshot) => {
     void client.cancelQueries({ queryKey: key });
@@ -79,6 +83,11 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const active = loads.filter((l) => l.status !== "delivered");
   const done = loads.filter((l) => l.status === "delivered").reverse();
   const signing = data?.loads.find((l) => l.id === signoffId);
+  const billing = data?.loads.find((l) => l.id === invoiceLoadId);
+  const closeForm = () => {
+    setForm(null);
+    setLeadId("");
+  };
   const addTruck = () => {
     setFleetWanted(trucks.length >= 1);
     setForm("truck");
@@ -90,12 +99,15 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
         <Link to="/" aria-label="HaulDirect home">
           <Wordmark size="sm" />
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {data && (
             <Link to={owner ? "/operator" : "/driver"} className={small}>
               {t(owner ? "requests" : "driverHome")}
             </Link>
           )}
+          <button type="button" className={small} onClick={() => setCardOpen(true)} disabled={!data}>
+            <QrCode className="size-4" /> {t("myCard")}
+          </button>
           <LanguageToggle lang={lang} onChange={onLang} />
           <button type="button" onClick={onSignOut} aria-label={t("signOut")} className={small}>
             <LogOut className="size-4" />
@@ -207,9 +219,47 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
             </div>
           )}
 
-          <LoadTable title={t("board")} loads={active} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={setSignoffId} />
+          {data.leads.length > 0 && (
+            <section className="mt-6" aria-label={t("directLead")}>
+              <ul className="grid gap-3 md:grid-cols-2">
+                {data.leads.map((lead) => (
+                  <li key={lead.id}>
+                    <Card className="h-full border-[#C9A24B]">
+                      <Badge tone="gold">
+                        {t("directLead")} · {t("pending")}
+                      </Badge>
+                      <p className="mt-2 text-[17px] font-semibold">
+                        {lead.pickup} → {lead.delivery}
+                      </p>
+                      <p className="text-[14px]">{lead.cargo}</p>
+                      <p className="mt-1 text-[13px] text-[#F4F1EA]/60">
+                        {[lead.contactName, lead.phone, lead.email].filter(Boolean).join(" · ")}
+                      </p>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          type="button"
+                          className="bg-gold h-9 rounded-full px-4 text-[13px] font-semibold text-[#0A0C10]"
+                          onClick={() => {
+                            setLeadId(lead.id);
+                            setForm(trucks.length ? "load" : "truck");
+                          }}
+                        >
+                          {t("book")}
+                        </button>
+                        <button type="button" className={small} onClick={() => void act({ action: "dismissLead", id: lead.id })}>
+                          {t("dismiss")}
+                        </button>
+                      </div>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <LoadTable title={t("board")} loads={active} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={setSignoffId} onInvoice={setInvoiceLoadId} />
           {done.length > 0 && (
-            <LoadTable title={t("delivered_list")} loads={done} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={setSignoffId} />
+            <LoadTable title={t("delivered_list")} loads={done} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={setSignoffId} onInvoice={setInvoiceLoadId} />
           )}
 
           {owner && fleet && (
@@ -247,10 +297,18 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
             </Card>
           )}
 
-          <Drawer open={form !== null} title={form === "load" ? t("newLoad") : t("addUnit")} onClose={() => setForm(null)}>
+          <Drawer open={form !== null} title={form === "load" ? t("newLoad") : t("addUnit")} onClose={closeForm}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
-            {form === "load" && <LoadForm snapshot={data} trucks={trucks} single={single} t={t} act={act} onDone={() => setForm(null)} />}
+            {form === "load" && <LoadForm key={leadId} lead={data.leads.find((l) => l.id === leadId)} snapshot={data} trucks={trucks} single={single} t={t} act={act} onDone={closeForm} />}
             {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={() => setForm(null)} />}
+          </Drawer>
+          <Drawer open={Boolean(billing)} title={t("invoice")} onClose={() => setInvoiceLoadId("")}>
+            {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
+            {billing && <InvoicePanel key={billing.id} load={billing} data={data} t={t} lang={lang} act={act} />}
+          </Drawer>
+          <Drawer open={cardOpen} title={t("myCard")} onClose={() => setCardOpen(false)}>
+            {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
+            {cardOpen && <CardPanel data={data} user={user} t={t} lang={lang} act={act} onSnapshot={apply} />}
           </Drawer>
           <Drawer open={Boolean(signing)} title={t("bol")} onClose={() => setSignoffId("")}>
             {signing && (
@@ -304,6 +362,7 @@ function LoadTable({
   act,
   busyId,
   onSignoff,
+  onInvoice,
 }: {
   title: string;
   loads: FleetLoad[];
@@ -313,6 +372,7 @@ function LoadTable({
   act: Act;
   busyId: string;
   onSignoff: (id: string) => void;
+  onInvoice: (id: string) => void;
 }) {
   const owner = snapshot.me.role === "owner";
   const trucks = snapshot.units.filter((u) => u.kind === "truck");
@@ -394,6 +454,13 @@ function LoadTable({
                   )}
                   <td className={cell}>
                     <Badge tone={load.status === "delivered" ? "success" : load.status === "booked" ? "silver" : "gold"}>{t(load.status)}</Badge>
+                    {snapshot.invoices
+                      .filter((i) => i.id === load.invoiceId)
+                      .map((i) => (
+                        <p key={i.id} className="mt-1.5">
+                          <InvoiceBadge invoice={i} t={t} />
+                        </p>
+                      ))}
                   </td>
                   <td className={cn(cell, "pr-0")}>
                     <div className="flex flex-col items-stretch gap-1.5">
@@ -410,6 +477,11 @@ function LoadTable({
                       <button type="button" className={small} onClick={() => onSignoff(load.id)}>
                         <FileSignature className="size-4" /> {t("bol")}
                       </button>
+                      {owner && (
+                        <button type="button" className={small} onClick={() => onInvoice(load.id)}>
+                          <ReceiptText className="size-4" /> {t("invoice")}
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/fleet/file")({
             signerName: String(form.get("signerName") ?? ""),
             file,
           });
-          return noStoreJson(await snapshot(auth.account, auth.user));
+          return noStoreJson(await snapshot(auth.account, auth.user, new URL(request.url).origin));
         } catch (error) {
           return dispatchResponse(error);
         }

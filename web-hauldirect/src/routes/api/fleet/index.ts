@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/fleet/")({
         try {
           const auth = await authorizeFleet(request);
           if (!auth.ok) return auth.response;
-          return noStoreJson(await snapshot(auth.account, auth.user));
+          return noStoreJson(await snapshot(auth.account, auth.user, new URL(request.url).origin));
         } catch (error) {
           return dispatchResponse(error);
         }
@@ -22,8 +22,9 @@ export const Route = createFileRoute("/api/fleet/")({
         try {
           const auth = await authorizeFleet(request);
           if (!auth.ok) return auth.response;
-          await fleetAction(auth.account, auth.user, await readJson(request));
-          return noStoreJson(await snapshot(auth.account, auth.user));
+          const origin = new URL(request.url).origin;
+          await fleetAction(auth.account, auth.user, await readJson(request), origin);
+          return noStoreJson(await snapshot(auth.account, auth.user, origin));
         } catch (error) {
           return dispatchResponse(error);
         }

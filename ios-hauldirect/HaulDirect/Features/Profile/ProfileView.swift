@@ -7,6 +7,7 @@ struct ProfileView: View {
     @AppStorage("hd.driverPhone") private var driverPhone = ""
     @AppStorage("hd.usdot") private var usdot = ""
     @Query private var transports: [Transport]
+    @AppStorage("hd.lang") private var lang: FleetLang = .device
 
     private let sync = CloudSync.current
 
@@ -31,6 +32,14 @@ struct ProfileView: View {
                         }
                     }
                     .padding(.vertical, 4)
+                }
+
+                Section {
+                    NavigationLink {
+                        MyQRCardView()
+                    } label: {
+                        Label(lang("myCard"), systemImage: "qrcode")
+                    }
                 }
 
                 Section("Driver") {

@@ -5,7 +5,9 @@ import type { FormEvent, ReactNode } from "react";
 
 import { GoldButton } from "@/components/hd/brand";
 import { Field, SelectInput, TextInput } from "@/components/hd/fields";
+import { ContactFields, contactValues } from "@/components/hd/fleet/billing";
 import { operatorFetch } from "@/components/hd/operator-shell";
+import type { Lead } from "@/lib/billing";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EQUIPMENT, OWNER_DRIVER, money, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, Phase } from "@/lib/fleet";
@@ -61,6 +63,7 @@ export function LoadForm({
   t,
   act,
   onDone,
+  lead,
 }: {
   snapshot: FleetSnapshot;
   trucks: FleetUnit[];
@@ -68,9 +71,13 @@ export function LoadForm({
   t: T;
   act: Act;
   onDone: () => void;
+  lead?: Lead;
 }) {
   const today = isoDate(new Date());
-  const [v, setV] = useState<Values>({ pickupDate: today, deliveryDate: today, equipment: "wedge3" });
+  const [v, setV] = useState<Values>({ pickupDate: today, deliveryDate: today, equipment: "wedge3", commodity: lead?.cargo ?? "" });
+  const [contact, setContact] = useState(() =>
+    contactValues(lead && { name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false }),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [decoded, setDecoded] = useState("");
@@ -108,7 +115,7 @@ export function LoadForm({
     }
     setBusy(true);
     setError("");
-    const ok = await act({ ...v, action: "createLoad", vin, rateCents, loadedMiles, deadheadMiles, truckId, driverId });
+    const ok = await act({ ...v, ...contact, leadId: lead?.id ?? "", action: "createLoad", vin, rateCents, loadedMiles, deadheadMiles, truckId, driverId });
     setBusy(false);
     if (ok) onDone();
   }
@@ -134,6 +141,11 @@ export function LoadForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      {lead && (
+        <p className="rounded-[14px] border border-[#C9A24B]/40 bg-[#141A24] px-4 py-3 text-[14px]">
+          {t("directLead")}: {lead.pickup} → {lead.delivery}
+        </p>
+      )}
       {place("origin", t("origin"))}
       {place("dest", t("destination"))}
       {when("pickup")}
@@ -193,6 +205,7 @@ export function LoadForm({
           </Field>
         </div>
       )}
+      <ContactFields value={contact} onChange={setContact} connected={snapshot.sending.email || snapshot.sending.sms} t={t} />
       {error && (
         <p role="alert" className="text-[14px] font-medium text-[#E5484D]">
           {error}

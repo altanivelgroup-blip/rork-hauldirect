@@ -176,6 +176,17 @@ final class FleetStore {
         return await load("/api/fleet/file", body: body, type: "multipart/form-data; boundary=\(boundary)")
     }
 
+    func uploadLogo(_ jpeg: Data) async -> Bool {
+        isWorking = true
+        defer { isWorking = false }
+        error = nil
+        let boundary = UUID().uuidString
+        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8)
+        body.append(jpeg)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        return await load("/api/fleet/logo", body: body, type: "multipart/form-data; boundary=\(boundary)")
+    }
+
     func file(loadId: String, key: String) async -> Data? {
         var query = URLComponents()
         query.queryItems = [.init(name: "id", value: loadId), .init(name: "key", value: key)]

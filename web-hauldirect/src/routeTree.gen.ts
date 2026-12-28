@@ -19,6 +19,7 @@ import { Route as ApiFilesRouteImport } from './routes/api/files'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiRequestStatusRouteImport } from './routes/api/request-status'
 import { Route as ApiRequestsRouteImport } from './routes/api/requests'
+import { Route as CSlugRouteImport } from './routes/c.$slug'
 import { Route as DriverIndexRouteImport } from './routes/driver/index'
 import { Route as DriverOffersRouteImport } from './routes/driver/offers'
 import { Route as DriverProfileRouteImport } from './routes/driver/profile'
@@ -26,6 +27,7 @@ import { Route as DriverScanRouteImport } from './routes/driver/scan'
 import { Route as DriverScheduleRouteImport } from './routes/driver/schedule'
 import { Route as DriverSignInRouteImport } from './routes/driver/sign-in'
 import { Route as DriverTransportsRouteImport } from './routes/driver/transports'
+import { Route as InvoiceInvoiceIdRouteImport } from './routes/invoice.$invoiceId'
 import { Route as OperatorIndexRouteImport } from './routes/operator/index'
 import { Route as OperatorDriversRouteImport } from './routes/operator/drivers'
 import { Route as OperatorScheduleRouteImport } from './routes/operator/schedule'
@@ -36,6 +38,7 @@ import { Route as ApiDriverInspectionRouteImport } from './routes/api/driver/ins
 import { Route as ApiDriverMeRouteImport } from './routes/api/driver/me'
 import { Route as ApiFleetIndexRouteImport } from './routes/api/fleet/index'
 import { Route as ApiFleetFileRouteImport } from './routes/api/fleet/file'
+import { Route as ApiFleetLogoRouteImport } from './routes/api/fleet/logo'
 import { Route as ApiOperatorDriversRouteImport } from './routes/api/operator/drivers'
 import { Route as ApiOperatorJobsRouteImport } from './routes/api/operator/jobs'
 import { Route as ApiOperatorMeRouteImport } from './routes/api/operator/me'
@@ -46,6 +49,8 @@ import { Route as ApiZipZipRouteImport } from './routes/api/zip/$zip'
 import { Route as DriverInspectIdRouteImport } from './routes/driver/inspect/$id'
 import { Route as DriverJobsIdRouteImport } from './routes/driver/jobs/$id'
 import { Route as OperatorJobsIdRouteImport } from './routes/operator/jobs/$id'
+import { Route as ApiPublicCardSlugRouteImport } from './routes/api/public/card.$slug'
+import { Route as ApiPublicInvoiceIdRouteImport } from './routes/api/public/invoice.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -97,6 +102,11 @@ const ApiRequestsRoute = ApiRequestsRouteImport.update({
   path: '/api/requests',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CSlugRoute = CSlugRouteImport.update({
+  id: '/c/$slug',
+  path: '/c/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DriverIndexRoute = DriverIndexRouteImport.update({
   id: '/driver/',
   path: '/driver/',
@@ -130,6 +140,11 @@ const DriverSignInRoute = DriverSignInRouteImport.update({
 const DriverTransportsRoute = DriverTransportsRouteImport.update({
   id: '/driver/transports',
   path: '/driver/transports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvoiceInvoiceIdRoute = InvoiceInvoiceIdRouteImport.update({
+  id: '/invoice/$invoiceId',
+  path: '/invoice/$invoiceId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OperatorIndexRoute = OperatorIndexRouteImport.update({
@@ -182,6 +197,11 @@ const ApiFleetFileRoute = ApiFleetFileRouteImport.update({
   path: '/api/fleet/file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFleetLogoRoute = ApiFleetLogoRouteImport.update({
+  id: '/api/fleet/logo',
+  path: '/api/fleet/logo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOperatorDriversRoute = ApiOperatorDriversRouteImport.update({
   id: '/api/operator/drivers',
   path: '/api/operator/drivers',
@@ -232,6 +252,16 @@ const OperatorJobsIdRoute = OperatorJobsIdRouteImport.update({
   path: '/operator/jobs/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCardSlugRoute = ApiPublicCardSlugRouteImport.update({
+  id: '/api/public/card/$slug',
+  path: '/api/public/card/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicInvoiceIdRoute = ApiPublicInvoiceIdRouteImport.update({
+  id: '/api/public/invoice/$id',
+  path: '/api/public/invoice/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -244,12 +274,14 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/c/$slug': typeof CSlugRoute
   '/driver/offers': typeof DriverOffersRoute
   '/driver/profile': typeof DriverProfileRoute
   '/driver/scan': typeof DriverScanRoute
   '/driver/schedule': typeof DriverScheduleRoute
   '/driver/sign-in': typeof DriverSignInRoute
   '/driver/transports': typeof DriverTransportsRoute
+  '/invoice/$invoiceId': typeof InvoiceInvoiceIdRoute
   '/operator/drivers': typeof OperatorDriversRoute
   '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
@@ -260,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
+  '/api/fleet/logo': typeof ApiFleetLogoRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -271,6 +304,8 @@ export interface FileRoutesByFullPath {
   '/driver/jobs/$id': typeof DriverJobsIdRoute
   '/operator/jobs/$id': typeof OperatorJobsIdRoute
   '/api/fleet/': typeof ApiFleetIndexRoute
+  '/api/public/card/$slug': typeof ApiPublicCardSlugRoute
+  '/api/public/invoice/$id': typeof ApiPublicInvoiceIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -283,12 +318,14 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/c/$slug': typeof CSlugRoute
   '/driver/offers': typeof DriverOffersRoute
   '/driver/profile': typeof DriverProfileRoute
   '/driver/scan': typeof DriverScanRoute
   '/driver/schedule': typeof DriverScheduleRoute
   '/driver/sign-in': typeof DriverSignInRoute
   '/driver/transports': typeof DriverTransportsRoute
+  '/invoice/$invoiceId': typeof InvoiceInvoiceIdRoute
   '/operator/drivers': typeof OperatorDriversRoute
   '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
@@ -299,6 +336,7 @@ export interface FileRoutesByTo {
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
+  '/api/fleet/logo': typeof ApiFleetLogoRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -310,6 +348,8 @@ export interface FileRoutesByTo {
   '/driver/jobs/$id': typeof DriverJobsIdRoute
   '/operator/jobs/$id': typeof OperatorJobsIdRoute
   '/api/fleet': typeof ApiFleetIndexRoute
+  '/api/public/card/$slug': typeof ApiPublicCardSlugRoute
+  '/api/public/invoice/$id': typeof ApiPublicInvoiceIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -323,12 +363,14 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/request-status': typeof ApiRequestStatusRoute
   '/api/requests': typeof ApiRequestsRoute
+  '/c/$slug': typeof CSlugRoute
   '/driver/offers': typeof DriverOffersRoute
   '/driver/profile': typeof DriverProfileRoute
   '/driver/scan': typeof DriverScanRoute
   '/driver/schedule': typeof DriverScheduleRoute
   '/driver/sign-in': typeof DriverSignInRoute
   '/driver/transports': typeof DriverTransportsRoute
+  '/invoice/$invoiceId': typeof InvoiceInvoiceIdRoute
   '/operator/drivers': typeof OperatorDriversRoute
   '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
@@ -339,6 +381,7 @@ export interface FileRoutesById {
   '/api/driver/inspection': typeof ApiDriverInspectionRoute
   '/api/driver/me': typeof ApiDriverMeRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
+  '/api/fleet/logo': typeof ApiFleetLogoRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -350,6 +393,8 @@ export interface FileRoutesById {
   '/driver/jobs/$id': typeof DriverJobsIdRoute
   '/operator/jobs/$id': typeof OperatorJobsIdRoute
   '/api/fleet/': typeof ApiFleetIndexRoute
+  '/api/public/card/$slug': typeof ApiPublicCardSlugRoute
+  '/api/public/invoice/$id': typeof ApiPublicInvoiceIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -364,12 +409,14 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/request-status'
     | '/api/requests'
+    | '/c/$slug'
     | '/driver/offers'
     | '/driver/profile'
     | '/driver/scan'
     | '/driver/schedule'
     | '/driver/sign-in'
     | '/driver/transports'
+    | '/invoice/$invoiceId'
     | '/operator/drivers'
     | '/operator/schedule'
     | '/operator/sign-in'
@@ -380,6 +427,7 @@ export interface FileRouteTypes {
     | '/api/driver/inspection'
     | '/api/driver/me'
     | '/api/fleet/file'
+    | '/api/fleet/logo'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -391,6 +439,8 @@ export interface FileRouteTypes {
     | '/driver/jobs/$id'
     | '/operator/jobs/$id'
     | '/api/fleet/'
+    | '/api/public/card/$slug'
+    | '/api/public/invoice/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -403,12 +453,14 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/request-status'
     | '/api/requests'
+    | '/c/$slug'
     | '/driver/offers'
     | '/driver/profile'
     | '/driver/scan'
     | '/driver/schedule'
     | '/driver/sign-in'
     | '/driver/transports'
+    | '/invoice/$invoiceId'
     | '/operator/drivers'
     | '/operator/schedule'
     | '/operator/sign-in'
@@ -419,6 +471,7 @@ export interface FileRouteTypes {
     | '/api/driver/inspection'
     | '/api/driver/me'
     | '/api/fleet/file'
+    | '/api/fleet/logo'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -430,6 +483,8 @@ export interface FileRouteTypes {
     | '/driver/jobs/$id'
     | '/operator/jobs/$id'
     | '/api/fleet'
+    | '/api/public/card/$slug'
+    | '/api/public/invoice/$id'
   id:
     | '__root__'
     | '/'
@@ -442,12 +497,14 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/request-status'
     | '/api/requests'
+    | '/c/$slug'
     | '/driver/offers'
     | '/driver/profile'
     | '/driver/scan'
     | '/driver/schedule'
     | '/driver/sign-in'
     | '/driver/transports'
+    | '/invoice/$invoiceId'
     | '/operator/drivers'
     | '/operator/schedule'
     | '/operator/sign-in'
@@ -458,6 +515,7 @@ export interface FileRouteTypes {
     | '/api/driver/inspection'
     | '/api/driver/me'
     | '/api/fleet/file'
+    | '/api/fleet/logo'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -469,6 +527,8 @@ export interface FileRouteTypes {
     | '/driver/jobs/$id'
     | '/operator/jobs/$id'
     | '/api/fleet/'
+    | '/api/public/card/$slug'
+    | '/api/public/invoice/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -482,12 +542,14 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiRequestStatusRoute: typeof ApiRequestStatusRoute
   ApiRequestsRoute: typeof ApiRequestsRoute
+  CSlugRoute: typeof CSlugRoute
   DriverOffersRoute: typeof DriverOffersRoute
   DriverProfileRoute: typeof DriverProfileRoute
   DriverScanRoute: typeof DriverScanRoute
   DriverScheduleRoute: typeof DriverScheduleRoute
   DriverSignInRoute: typeof DriverSignInRoute
   DriverTransportsRoute: typeof DriverTransportsRoute
+  InvoiceInvoiceIdRoute: typeof InvoiceInvoiceIdRoute
   OperatorDriversRoute: typeof OperatorDriversRoute
   OperatorScheduleRoute: typeof OperatorScheduleRoute
   OperatorSignInRoute: typeof OperatorSignInRoute
@@ -498,6 +560,7 @@ export interface RootRouteChildren {
   ApiDriverInspectionRoute: typeof ApiDriverInspectionRoute
   ApiDriverMeRoute: typeof ApiDriverMeRoute
   ApiFleetFileRoute: typeof ApiFleetFileRoute
+  ApiFleetLogoRoute: typeof ApiFleetLogoRoute
   ApiOperatorDriversRoute: typeof ApiOperatorDriversRoute
   ApiOperatorJobsRoute: typeof ApiOperatorJobsRoute
   ApiOperatorMeRoute: typeof ApiOperatorMeRoute
@@ -509,6 +572,8 @@ export interface RootRouteChildren {
   DriverJobsIdRoute: typeof DriverJobsIdRoute
   OperatorJobsIdRoute: typeof OperatorJobsIdRoute
   ApiFleetIndexRoute: typeof ApiFleetIndexRoute
+  ApiPublicCardSlugRoute: typeof ApiPublicCardSlugRoute
+  ApiPublicInvoiceIdRoute: typeof ApiPublicInvoiceIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -583,6 +648,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRequestsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/c/$slug': {
+      id: '/c/$slug'
+      path: '/c/$slug'
+      fullPath: '/c/$slug'
+      preLoaderRoute: typeof CSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/driver/': {
       id: '/driver/'
       path: '/driver'
@@ -630,6 +702,13 @@ declare module '@tanstack/react-router' {
       path: '/driver/transports'
       fullPath: '/driver/transports'
       preLoaderRoute: typeof DriverTransportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invoice/$invoiceId': {
+      id: '/invoice/$invoiceId'
+      path: '/invoice/$invoiceId'
+      fullPath: '/invoice/$invoiceId'
+      preLoaderRoute: typeof InvoiceInvoiceIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operator/': {
@@ -702,6 +781,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFleetFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fleet/logo': {
+      id: '/api/fleet/logo'
+      path: '/api/fleet/logo'
+      fullPath: '/api/fleet/logo'
+      preLoaderRoute: typeof ApiFleetLogoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/operator/drivers': {
       id: '/api/operator/drivers'
       path: '/api/operator/drivers'
@@ -772,6 +858,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OperatorJobsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/card/$slug': {
+      id: '/api/public/card/$slug'
+      path: '/api/public/card/$slug'
+      fullPath: '/api/public/card/$slug'
+      preLoaderRoute: typeof ApiPublicCardSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/invoice/$id': {
+      id: '/api/public/invoice/$id'
+      path: '/api/public/invoice/$id'
+      fullPath: '/api/public/invoice/$id'
+      preLoaderRoute: typeof ApiPublicInvoiceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -786,12 +886,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiRequestStatusRoute: ApiRequestStatusRoute,
   ApiRequestsRoute: ApiRequestsRoute,
+  CSlugRoute: CSlugRoute,
   DriverOffersRoute: DriverOffersRoute,
   DriverProfileRoute: DriverProfileRoute,
   DriverScanRoute: DriverScanRoute,
   DriverScheduleRoute: DriverScheduleRoute,
   DriverSignInRoute: DriverSignInRoute,
   DriverTransportsRoute: DriverTransportsRoute,
+  InvoiceInvoiceIdRoute: InvoiceInvoiceIdRoute,
   OperatorDriversRoute: OperatorDriversRoute,
   OperatorScheduleRoute: OperatorScheduleRoute,
   OperatorSignInRoute: OperatorSignInRoute,
@@ -802,6 +904,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDriverInspectionRoute: ApiDriverInspectionRoute,
   ApiDriverMeRoute: ApiDriverMeRoute,
   ApiFleetFileRoute: ApiFleetFileRoute,
+  ApiFleetLogoRoute: ApiFleetLogoRoute,
   ApiOperatorDriversRoute: ApiOperatorDriversRoute,
   ApiOperatorJobsRoute: ApiOperatorJobsRoute,
   ApiOperatorMeRoute: ApiOperatorMeRoute,
@@ -813,6 +916,8 @@ const rootRouteChildren: RootRouteChildren = {
   DriverJobsIdRoute: DriverJobsIdRoute,
   OperatorJobsIdRoute: OperatorJobsIdRoute,
   ApiFleetIndexRoute: ApiFleetIndexRoute,
+  ApiPublicCardSlugRoute: ApiPublicCardSlugRoute,
+  ApiPublicInvoiceIdRoute: ApiPublicInvoiceIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

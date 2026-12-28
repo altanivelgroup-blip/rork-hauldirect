@@ -1,7 +1,9 @@
 import { DATE_PATTERN, TIME_PATTERN } from "@/lib/haul";
 import type { DriverProfile } from "@/lib/haul";
-import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, emptySignoff, ratePerMileCents } from "@/lib/fleet";
+import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
+import { INVOICES, LEADS, autoSend, contactFields, deleteTestBilling, ensureInvoice, markPaid, readProfile, saveProfile, sendInvoice, sending, setLeadStatus, toInvoice, toLead } from "@/server/billing";
+import { signoffs, toLoad } from "@/server/fleet-load";
 import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
 import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
 import { noStoreJson } from "@/server/operator-auth";
@@ -39,47 +41,6 @@ export async function authorizeFleet(
   return { ok: true, account, user: { role: "driver", email, driver } };
 }
 
-function signoffs(doc: FsDoc): Record<Phase, Signoff> {
-  try {
-    const raw = JSON.parse(str(doc, "signoffsJson") || "{}") as Partial<Record<Phase, Signoff>>;
-    return { pickup: { ...emptySignoff(), ...raw.pickup }, delivery: { ...emptySignoff(), ...raw.delivery } };
-  } catch (error) {
-    console.error("bad signoffsJson", doc.id, error);
-    return { pickup: emptySignoff(), delivery: emptySignoff() };
-  }
-}
-
-function toLoad(doc: FsDoc): FleetLoad {
-  const s = (key: string) => str(doc, key);
-  return {
-    id: doc.id,
-    reference: s("reference"),
-    originCity: s("originCity"),
-    originState: s("originState"),
-    destCity: s("destCity"),
-    destState: s("destState"),
-    pickupDate: s("pickupDate"),
-    pickupStart: s("pickupStart"),
-    pickupEnd: s("pickupEnd"),
-    deliveryDate: s("deliveryDate"),
-    deliveryStart: s("deliveryStart"),
-    deliveryEnd: s("deliveryEnd"),
-    equipment: EQUIPMENT.find((e) => e === s("equipment")) ?? "wedge3",
-    vin: s("vin"),
-    year: s("year"),
-    make: s("make"),
-    model: s("model"),
-    commodity: s("commodity"),
-    rateCents: num(doc, "rateCents"),
-    loadedMiles: num(doc, "loadedMiles"),
-    deadheadMiles: num(doc, "deadheadMiles"),
-    truckId: s("truckId"),
-    driverId: s("driverId"),
-    status: LOAD_STATUSES.find((v) => v === s("status")) ?? "booked",
-    ...signoffs(doc),
-  };
-}
-
 function toUnit(doc: FsDoc, loads: FleetLoad[]): FleetUnit {
   return {
     id: doc.id,
@@ -92,13 +53,23 @@ function toUnit(doc: FsDoc, loads: FleetLoad[]): FleetUnit {
   };
 }
 
-export async function snapshot(account: Account, user: FleetUser): Promise<FleetSnapshot> {
-  const [loadDocs, unitDocs] = await Promise.all([fsList(account, LOADS, 1000), fsList(account, UNITS, 200)]);
+export async function snapshot(account: Account, user: FleetUser, origin: string): Promise<FleetSnapshot> {
+  const owner = user.role === "owner";
+  const [loadDocs, unitDocs, profile, invoiceDocs, leadDocs] = await Promise.all([
+    fsList(account, LOADS, 1000),
+    fsList(account, UNITS, 200),
+    readProfile(account, origin),
+    owner ? fsList(account, INVOICES, 1000) : [],
+    owner ? fsList(account, LEADS, 500) : [],
+  ]);
   const all = loadDocs.map(toLoad).sort((a, b) => a.pickupDate.localeCompare(b.pickupDate));
   const units = unitDocs.map((doc) => toUnit(doc, all)).sort((a, b) => a.unitNumber.localeCompare(b.unitNumber));
 
   if (user.role === "driver") {
-    const loads = all.filter((load) => load.driverId === user.driver.id);
+    // Shipper contact details stay with the owner.
+    const loads = all
+      .filter((load) => load.driverId === user.driver.id)
+      .map((load) => ({ ...load, contact: { name: "", email: "", phone: "", lang: "en" as const, autoSend: false }, invoiceId: "" }));
     const mine = new Set(loads.map((load) => load.truckId));
     return {
       me: { role: "driver", driverId: user.driver.id, name: user.driver.name },
@@ -106,6 +77,10 @@ export async function snapshot(account: Account, user: FleetUser): Promise<Fleet
       loads,
       drivers: [{ id: user.driver.id, name: user.driver.name }],
       kpis: null,
+      invoices: [],
+      leads: [],
+      profile,
+      sending: { email: false, sms: false },
     };
   }
 
@@ -122,6 +97,13 @@ export async function snapshot(account: Account, user: FleetUser): Promise<Fleet
     units,
     loads: all,
     drivers,
+    invoices: invoiceDocs.flatMap((doc) => {
+      const load = loadDocs.find((l) => l.id === str(doc, "loadId"));
+      return load ? [toInvoice(doc, load, profile?.companyName ?? "", origin)] : [];
+    }),
+    leads: leadDocs.filter((d) => str(d, "status") === "pending").map(toLead).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    profile,
+    sending: sending(),
     kpis: {
       activeLoads: active.length,
       availableTrucks: units.filter((u) => u.kind === "truck" && u.status === "available" && !u.onLoad).length,
@@ -221,11 +203,15 @@ async function createLoad(account: Account, body: Record<string, unknown>, email
     driverId,
     status: "booked",
     signoffsJson: "{}",
+    ...contactFields(body),
+    invoiceId: "",
     testRun: testRunOf(body),
     createdBy: email,
     createdAt: new Date().toISOString(),
   };
   await fsCreate(account, LOADS, fields);
+  const leadId = text(body, "leadId", 100);
+  if (leadId) await setLeadStatus(account, leadId, "booked");
 }
 
 // All load edits run in a transaction so double taps and parallel photo uploads can't overwrite each other.
@@ -245,7 +231,7 @@ async function editLoad(
   });
 }
 
-export async function fleetAction(account: Account, user: FleetUser, body: Record<string, unknown>) {
+export async function fleetAction(account: Account, user: FleetUser, body: Record<string, unknown>, origin: string) {
   const action = text(body, "action", 20);
   const id = text(body, "id", 100);
 
@@ -257,11 +243,27 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
       if (current !== from || !next) throw new DispatchError("That load already moved on. Refresh.", "stale");
       return next === "delivered" ? { status: next, deliveredAt: new Date().toISOString() } : { status: next };
     });
+    if (from === "in_transit") {
+      // The delivery already counted; a billing hiccup must not undo it. The owner can still create or send it by hand.
+      await autoSend(account, id, origin).catch((error: unknown) => console.error("auto invoice failed", id, error));
+    }
     return;
   }
 
   requireOwner(user);
   if (action === "createLoad") return createLoad(account, body, user.email);
+  if (action === "saveContact") {
+    const fields = contactFields(body);
+    return editLoad(account, user, id, () => fields);
+  }
+  if (action === "createInvoice") return void (await ensureInvoice(account, id));
+  if (action === "sendInvoice") {
+    const channel = body.channel === "sms" ? "sms" : "email";
+    return sendInvoice(account, id, channel, origin, body.reminder === true, body.opened === true);
+  }
+  if (action === "markPaid") return markPaid(account, id);
+  if (action === "saveProfile") return saveProfile(account, body, testRunOf(body));
+  if (action === "dismissLead") return setLeadStatus(account, id, "dismissed");
   if (action === "assign") {
     const truckId = text(body, "truckId", 100);
     const driverId = text(body, "driverId", 100);
@@ -313,6 +315,7 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
       }
       await fsDelete(account, collection, id);
     }
+    await deleteTestBilling(account, id);
     return;
   }
   invalid("Unknown action.");
