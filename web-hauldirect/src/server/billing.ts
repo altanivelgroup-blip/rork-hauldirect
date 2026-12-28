@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 
 import type { CarrierProfile, Channel, Invoice, InvoiceEvent, InvoiceEventType, Lead, Message, PublicCard, PublicInvoice, Sending } from "@/lib/billing";
 import { money } from "@/lib/fleet";
@@ -52,7 +51,7 @@ export function contactFields(body: Record<string, unknown>): Record<string, Fie
 // ---------- Providers ----------
 
 function secret(name: string): string {
-  return (env as unknown as Record<string, string | undefined>)[name] ?? "";
+  return process.env[name] ?? "";
 }
 
 export function sending(): Sending {
@@ -426,13 +425,17 @@ export async function createLead(account: Account, slug: string, body: Record<st
 
 async function notifyOwner(account: Account, id: string, lead: Record<string, FieldValue>) {
   try {
-    if (operatorEmails().size === 0) return;
-    const response = await fetch(`${secret("EXPO_PUBLIC_TOOLKIT_URL")}/v2/email/form-submission`, {
+    const recipients = [...operatorEmails()];
+    if (!recipients.length || !sending().email) return;
+    const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { authorization: `Bearer ${secret("EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY")}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${secret("RESEND_API_KEY")}`, "content-type": "application/json" },
       body: JSON.stringify({
-        form: "Direct load request",
-        fields: (["contactName", "phone", "email", "pickup", "delivery", "cargo"] as const).map((key) => ({ label: key, value: String(lead[key] ?? "") })),
+        from: secret("INVOICE_FROM_EMAIL"),
+        to: recipients,
+        subject: "HaulDirect: Direct load request",
+        text: (["contactName", "phone", "email", "pickup", "delivery", "cargo"] as const)
+          .map((key) => `${key}: ${String(lead[key] ?? "")}`).join("\n"),
       }),
     });
     if (!response.ok) throw new Error(`email ${response.status}`);

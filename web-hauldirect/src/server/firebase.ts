@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 
 import { FIREBASE_PROJECT_ID } from "@/lib/transport-request";
 import type { PublicConfig, TransportRequestRecord } from "@/lib/transport-request";
@@ -12,7 +11,7 @@ const COLLECTION = "transportRequests";
 type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
 function readEnv(name: "FIREBASE_SERVICE_ACCOUNT" | "FIREBASE_WEB_API_KEY" | "HD_OPERATOR_EMAILS"): string {
-  const value = (env as unknown as Record<string, unknown>)[name];
+  const value = process.env[name];
   return typeof value === "string" ? value.trim() : "";
 }
 

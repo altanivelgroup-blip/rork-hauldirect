@@ -2,8 +2,7 @@ import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
 
 import { pagePath } from "@/lib/seo";
 
-// The Worker's entry: every request that is not a static file comes here. Durable Object classes named in
-// wrangler.jsonc are exported from this file.
+// Server entry: preserve canonical page redirects on the Vercel Node runtime.
 export default createServerEntry({
   fetch(request, opts) {
     const url = new URL(request.url);
