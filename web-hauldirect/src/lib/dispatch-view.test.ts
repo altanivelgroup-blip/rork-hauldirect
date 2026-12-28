@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dispatchCounts, dispatchToday, matchesDispatchFilter } from "@/lib/dispatch-view";
+import { dispatchCounts, dispatchToday, matchesDispatchFilter, dispatchOverdueReason, dispatchMilestones, matchesDispatchSearch } from "@/lib/dispatch-view";
 import type { FleetLoad } from "@/lib/fleet";
 const today = "2026-12-28";
 const row = (status: FleetLoad["status"], pickupDate = "", deliveryDate = "") => ({ status, pickupDate, deliveryDate });
@@ -28,5 +28,28 @@ describe("dispatch board filters", () => {
   });
   it("uses the operator's local calendar day", () => {
     expect(dispatchToday(new Date(2026, 11, 28, 23, 55))).toBe(today);
+  });
+});
+
+describe("dispatch command center", () => {
+  it("explains real overdue schedules without calling completed pickups overdue", () => {
+    expect(dispatchOverdueReason(row("booked", "2026-12-26", "2026-12-27"), today)).toBe("both");
+    expect(dispatchOverdueReason(row("booked", "2026-12-26", today), today)).toBe("pickup");
+    expect(dispatchOverdueReason(row("in_transit", "2026-12-26", "2026-12-27"), today)).toBe("delivery");
+    expect(dispatchOverdueReason(row("delivered", "2026-12-26", "2026-12-27"), today)).toBeNull();
+    expect(dispatchOverdueReason(row("booked", "", today), today)).toBeNull();
+  });
+  it("projects milestones from the stored status without inferring GPS progress", () => {
+    expect(dispatchMilestones("booked").map(m => m.phase)).toEqual(["current", "upcoming", "upcoming", "upcoming"]);
+    expect(dispatchMilestones("in_transit").map(m => m.phase)).toEqual(["complete", "complete", "current", "upcoming"]);
+    expect(dispatchMilestones("delivered").map(m => m.phase)).toEqual(["complete", "complete", "complete", "current"]);
+  });
+  it("searches multiple real fields, including Spanish diacritics", () => {
+    const sample = { reference: "HD-102", originCity: "San José", originState: "CA", destCity: "Las Vegas", destState: "NV", vin: "AB123", year: "2026", make: "Ford", model: "F-350", commodity: "Automóvil" };
+    expect(matchesDispatchSearch(sample, "san jose NV")).toBe(true);
+    expect(matchesDispatchSearch(sample, "automovil ford")).toBe(true);
+    expect(matchesDispatchSearch(sample, "ab123")).toBe(true);
+    expect(matchesDispatchSearch(sample, "  ")).toBe(true);
+    expect(matchesDispatchSearch(sample, "phoenix")).toBe(false);
   });
 });

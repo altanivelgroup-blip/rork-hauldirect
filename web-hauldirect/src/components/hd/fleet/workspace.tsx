@@ -25,18 +25,33 @@ const tabs = [
 ] as const;
 
 export function WorkspaceNav({ view, onView, onNew, owner, lang, requests }: { view: WorkspaceView; onView: (v: WorkspaceView) => void; onNew: () => void; owner: boolean; lang: Lang; requests: number }) {
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const links = tabs.filter((tab) => owner || (tab.key !== "messages" && tab.key !== "directory"));
-  function tabButton(tab: typeof tabs[number], mobile = false) {
-    return <button key={tab.key} type="button" aria-current={view === tab.key ? "page" : undefined} aria-label={tab[lang]} onClick={() => onView(tab.key)} className={cn("relative flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors", mobile && "flex-1 flex-col gap-1 px-1.5 text-[10px]", view === tab.key ? "bg-hd-gold/15 text-hd-gold-hi" : "text-[#C7CCD3] hover:bg-white/5")}>
-      <tab.icon className="size-5 shrink-0" />{tab[lang]}{tab.key === "messages" && requests > 0 && <span className="rounded-full bg-hd-gold/20 px-1.5 text-hd-gold-hi">{requests}</span>}
+  function tabButton(tab: typeof tabs[number], mode: "sidebar" | "tablet" | "mobile") {
+    const mobile = mode === "mobile";
+    const selected = view === tab.key;
+    return <button key={tab.key} type="button" aria-current={selected ? "page" : undefined} aria-label={tab[lang]} onClick={() => onView(tab.key)}
+      className={cn("relative flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-hd-gold",
+        mode === "sidebar" ? "w-full justify-start border-l-2 text-left" : "justify-center",
+        mobile && "min-w-0 flex-1 flex-col gap-1 px-0.5 text-[10px] leading-tight",
+        selected ? "border-hd-gold bg-hd-gold/15 text-hd-gold-hi" : "border-transparent text-[#C7CCD3] hover:bg-white/5")}>
+      <tab.icon className={cn("shrink-0", mobile ? "size-[19px]" : "size-5")} />
+      <span className={cn(mobile && "max-w-full break-words text-center")}>{tab[lang]}</span>
+      {tab.key === "messages" && requests > 0 && <span className={cn("rounded-full bg-hd-gold/20 px-1.5 text-hd-gold-hi", mode === "sidebar" && "ml-auto", mobile && "absolute right-0 top-0 text-[9px]")}>{requests}</span>}
     </button>;
   }
+  const newButton = <button className="bg-gold flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold text-[#0A0C10]" onClick={onNew} type="button"><Plus className="size-5 shrink-0" />{w("New Transport", "Nuevo transporte")}</button>;
   return <>
-    <nav aria-label={workspaceLabel(lang,"Workspace navigation","Navegación")} className="mt-5 hidden flex-wrap items-center gap-1 rounded-[18px] border border-hd-gold/25 bg-[#141A24] p-1.5 sm:flex">{links.map(tab => tabButton(tab))}{owner && <button className="bg-gold ml-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-[#0A0C10]" onClick={onNew} type="button"><Plus className="size-5" />{workspaceLabel(lang,"New Transport","Nuevo transporte")}</button>}</nav>
-    <nav aria-label={workspaceLabel(lang,"Mobile navigation","Navegación móvil")} className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-1 border-t border-hd-gold/30 bg-[#10151F]/95 px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
-      {tabButton(tabs[0], true)}{tabButton(tabs[1], true)}
-      {owner ? <button type="button" onClick={onNew} aria-label={workspaceLabel(lang,"New Transport","Nuevo transporte")} className="flex flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-hd-gold-hi"><span className="bg-gold grid size-9 place-items-center rounded-full text-[#0A0C10]"><Plus className="size-6" /></span>{workspaceLabel(lang,"New","Nuevo")}</button> : tabButton(tabs[2],true)}
-      {owner && tabButton(tabs[4],true)}{tabButton(tabs[5],true)}
+    <nav aria-label={w("Workspace navigation", "Navegación")} className="sticky top-4 mt-5 hidden self-start flex-col gap-1 rounded-2xl border border-hd-gold/25 bg-[#141A24] p-3 lg:flex">
+      {owner && <div className="mb-3 [&>button]:w-full">{newButton}</div>}
+      {links.map(tab => tabButton(tab, "sidebar"))}
+    </nav>
+    <nav aria-label={w("Workspace navigation", "Navegación")} className="mt-5 hidden flex-wrap items-center gap-1 rounded-xl border border-hd-gold/25 bg-[#141A24] p-1.5 sm:flex lg:hidden">
+      {links.map(tab => tabButton(tab, "tablet"))}
+      {owner && <div className="ml-auto">{newButton}</div>}
+    </nav>
+    <nav aria-label={w("Mobile navigation", "Navegación móvil")} className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-0.5 border-t border-hd-gold/30 bg-[#10151F]/95 px-1 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
+      {links.map(tab => tabButton(tab, "mobile"))}
     </nav>
   </>;
 }
@@ -122,3 +137,4 @@ export function WorkspaceMessages({ data, lang, children }: { data: FleetSnapsho
   const w = (en: string, es: string) => workspaceLabel(lang,en,es);
   return <section className="mt-6"><h1 className="text-[30px] font-bold">{w("Messages & Requests","Mensajes y solicitudes")}</h1><p className="mt-2 text-sm text-[#C7CCD3]">{w("Direct requests received from your QR card. Reply by phone or email.","Solicitudes de tu tarjeta QR. Responde por teléfono o correo.")}</p>{data.leads.length ? children : <Card className="mt-4 py-12 text-center"><MessageSquare className="mx-auto size-12 text-hd-gold-hi"/><p className="mt-4 font-semibold">{w("No pending direct requests","No hay solicitudes pendientes")}</p><p className="mt-2 text-sm text-[#C7CCD3]">{w("When someone uses your business card to request transport, it arrives here.","Las solicitudes de transporte de tu tarjeta aparecen aquí.")}</p></Card>}<Link to="/operator" className={cn(action,"mt-4")}>{w("Open booking request console","Abrir consola de solicitudes")}<ChevronRight className="size-4"/></Link></section>;
 }
+
