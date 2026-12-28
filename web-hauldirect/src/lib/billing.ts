@@ -1,3 +1,5 @@
+import type { CardAccent } from "@/lib/card-theme";
+
 // Invoices, the carrier's digital business card and direct load requests. The iOS app decodes the same JSON.
 
 export type Contact = { name: string; email: string; phone: string; lang: "en" | "es"; autoSend: boolean };
@@ -44,7 +46,12 @@ export type CarrierProfile = {
   url: string;
   logoUrl: string;
   fleetSize: number;
+  cardAccent?: CardAccent;
 };
+
+// The signed-in wallet needs only the public-facing card fields, never payment configuration.
+export type WalletCard = Omit<CarrierProfile, "paymentLink">;
+export type CardWallet = { role: "owner" | "driver"; name: string; card: WalletCard | null };
 
 export type Lead = {
   id: string;

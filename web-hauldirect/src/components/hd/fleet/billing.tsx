@@ -7,6 +7,7 @@ import { BusinessCard, saveQr, shareLink } from "@/components/hd/business-card";
 import { Field, SelectInput, TextInput } from "@/components/hd/fields";
 import type { Act, T } from "@/components/hd/fleet/forms";
 import { operatorFetch } from "@/components/hd/operator-shell";
+import { CARD_THEMES, cardGradient, normalizeCardAccent } from "@/lib/card-theme";
 import type { Channel, Contact, Invoice } from "@/lib/billing";
 import { money } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot } from "@/lib/fleet";
@@ -206,11 +207,12 @@ export function CardPanel({ data, user, t, lang, act, onSnapshot }: { data: Flee
   const owner = data.me.role === "owner";
   const [editing, setEditing] = useState(!card);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(PROFILE_FIELDS.map(([key]) => [key, card?.[key] ?? ""])));
+  const [accent, setAccent] = useState(() => normalizeCardAccent(card?.cardAccent));
   const [note, setNote] = useState("");
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (await act({ action: "saveProfile", ...values })) setEditing(false);
+    if (await act({ action: "saveProfile", ...values, cardAccent: accent })) setEditing(false);
   }
 
   async function logo(file: File) {
@@ -231,7 +233,7 @@ export function CardPanel({ data, user, t, lang, act, onSnapshot }: { data: Flee
 
   return (
     <div className="flex flex-col gap-3">
-      {card && <BusinessCard card={card} lang={lang} />}
+      {card && <BusinessCard card={editing && owner ? { ...card, cardAccent: accent } : card} lang={lang} />}
       {card && (
         <>
           <GoldButton type="button" onClick={() => quietly(saveQr(card.url, card.slug))}>
@@ -261,7 +263,19 @@ export function CardPanel({ data, user, t, lang, act, onSnapshot }: { data: Flee
               <TextInput id={`card-${key}`} value={values[key]} onChange={(e) => setValues({ ...values, [key]: e.target.value })} />
             </Field>
           ))}
-          <GoldButton type="submit">{t("saveCard")}</GoldButton>
+          <fieldset className="rounded-[16px] border border-white/10 p-3">
+            <legend className="px-1 text-[13px] font-semibold">{lang === "es" ? "Color de la tarjeta" : "Card accent color"}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(CARD_THEMES).map(([key, theme]) => (
+                <label key={key} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border px-2 text-[12px] font-medium" style={{ borderColor: accent === key ? theme.base : "#ffffff18" }}>
+                  <input type="radio" name="cardAccent" value={key} checked={accent === key} onChange={() => setAccent(normalizeCardAccent(key))} className="size-4 shrink-0" style={{ accentColor: theme.base }} />
+                  <span className="size-5 shrink-0 rounded-full" style={{ background: cardGradient(key) }} />
+                  {theme[lang]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <GoldButton type="submit" style={{ background: cardGradient(accent) }}>{t("saveCard")}</GoldButton>
         </form>
       )}
       {owner && card && (

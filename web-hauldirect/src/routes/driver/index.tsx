@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { User } from "firebase/auth";
-import { CalendarDays, Camera, ClipboardList, Loader2, Truck } from "lucide-react";
+import { CalendarDays, Camera, ClipboardList, Loader2, QrCode, Truck } from "lucide-react";
 import { useState } from "react";
 
 import { DriverFrame, DriverGate, DriverMark } from "@/components/hd/driver-shell";
@@ -49,6 +49,9 @@ function Home({ user, name, available }: { user: User; name: string; available: 
       <DriverMark />
       <p className="mt-6 text-[12px] font-semibold tracking-[0.28em] text-[#E8C979]">GOOD TO SEE YOU</p>
       <h1 className="mt-2 text-[32px] font-bold tracking-tight">{name.split(" ")[0]}</h1>
+      <Link to="/driver/sign-in" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#C9A24B]/40 text-[14px] font-semibold text-[#E8C979]">
+        <QrCode className="size-4" /> My QR Card
+      </Link>
       <button type="button" onClick={() => void toggle()} className="mt-4 flex w-full items-center justify-between rounded-[16px] border border-[#C9A24B]/30 bg-[#141A24] px-4 py-3">
         <span className="text-[15px] font-semibold">Available for transport</span>
         <span className={cn("h-7 w-12 rounded-full p-1 transition-colors", on ? "bg-[#34C759]" : "bg-[#1B222E]")}>
