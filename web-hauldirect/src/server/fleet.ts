@@ -3,6 +3,7 @@ import type { DriverProfile } from "@/lib/haul";
 import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
 import { INVOICES, LEADS, autoSend, contactFields, deleteTestBilling, ensureInvoice, markPaid, readProfile, saveProfile, sendInvoice, sending, setLeadStatus, toInvoice, toLead } from "@/server/billing";
+import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, missingEvidenceForAdvance } from "@/lib/evidence";
 import { signoffs, toLoad } from "@/server/fleet-load";
 import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
 import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
@@ -255,9 +256,15 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
   if (action === "advance") {
     const from = text(body, "from", 20) as LoadStatus;
     await editLoad(account, user, id, (doc): Record<string, FieldValue> => {
-      const current = toLoad(doc).status;
+      const load = toLoad(doc);
+      const current = load.status;
       const next = LOAD_STATUSES[LOAD_STATUSES.indexOf(current) + 1];
       if (current !== from || !next) throw new DispatchError("That load already moved on. Refresh.", "stale");
+      const missing = missingEvidenceForAdvance(load);
+      if (missing) throw new DispatchError(
+        missing === "pickup" ? "Save at least one pickup photo and the shipper's signature before marking picked up." : "Save at least one delivery photo and the receiver's signature before marking delivered.",
+        "evidence_required", 422,
+      );
       return next === "delivered" ? { status: next, deliveredAt: new Date().toISOString() } : { status: next };
     });
     if (from === "in_transit") {
@@ -349,12 +356,14 @@ export async function saveFleetFile(
   if (kind === "signature" && input.signerName.trim().length < 2) invalid("Enter the signer's name.");
   const guard = (doc: FsDoc) => {
     const all = signoffs(doc);
-    if (all[phase].signedAt) throw new DispatchError("That sign-off is already signed.", "locked");
+    const signoff = all[phase];
+    if (signoff.signedAt && !(kind === "photo" && canAddEvidencePhoto(signoff))) throw new DispatchError("That sign-off is already signed.", "locked");
     const status = toLoad(doc).status;
-    if (phase === "delivery" && status !== "in_transit" && status !== "delivered") {
+    if (phase === "delivery" && deliveryEvidenceLocked(status)) {
       invalid("Delivery sign-off opens once the load is in transit.");
     }
-    if (kind === "photo" && all[phase].photos.length >= 12) invalid("12 photos is the limit.");
+    if (kind === "photo" && signoff.photos.length >= MAX_PHASE_PHOTOS) invalid("12 photos is the limit.");
+    if (kind === "signature" && !signoff.photos.length) throw new DispatchError("Save at least one photo before signing.", "evidence_required", 422);
     return all;
   };
   const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
