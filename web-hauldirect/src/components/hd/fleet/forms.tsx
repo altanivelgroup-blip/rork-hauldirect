@@ -91,6 +91,7 @@ export function LoadForm({
     draft?.contact ?? contactValues(lead && { name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false }),
   );
   const [scanning, setScanning] = useState(false);
+  const [showTruckSetup, setShowTruckSetup] = useState(false);
   const draftMarker = useRef(JSON.stringify([v, contact]));
   const [hasDraft, setHasDraft] = useState(Boolean(draft));
   useEffect(() => {
@@ -171,6 +172,15 @@ export function LoadForm({
   );
 
   return (
+    <>
+    {trucks.length === 0 && (
+      <section className="mb-4 rounded-xl border border-hd-gold/40 bg-[#141A24] p-3">
+        <p className="text-sm font-semibold">{w("Start your shipment now", "Empieza tu envío ahora")}</p>
+        <p className="mt-1 text-xs text-[#C7CCD3]">{w("Fill in shipment details below. Add a truck before dispatching; you do not need a trailer or a separate driver account.", "Completa los datos del envío abajo. Agrega un camión antes de despachar; no necesitas remolque ni una cuenta de conductor separada.")}</p>
+        <button type="button" className="mt-3 rounded-lg border border-hd-gold/40 px-3 py-2 text-sm font-semibold text-hd-gold-hi" onClick={() => setShowTruckSetup(value => !value)} aria-expanded={showTruckSetup}>{showTruckSetup ? w("Hide truck setup", "Ocultar configuración del camión") : t("addTruck")}</button>
+        {showTruckSetup && <div className="mt-3"><UnitForm snapshot={snapshot} kind="truck" fixedKind t={t} act={act} onDone={() => setShowTruckSetup(false)} /></div>}
+      </section>
+    )}
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       {lead && (
         <p className="rounded-[14px] border border-hd-gold/40 bg-[#141A24] px-4 py-3 text-[14px]">
@@ -254,22 +264,26 @@ export function LoadForm({
           {error}
         </p>
       )}
-      <GoldButton type="submit" loading={busy}>
-        {t("save")}
+      {trucks.length === 0 && <p className="text-sm text-[#C7CCD3]" role="status">{w("Add a truck above to dispatch this shipment. Your unfinished details can remain as a draft in this browser tab.", "Agrega un camión arriba para despachar este envío. Los datos sin terminar pueden quedar como borrador en esta pestaña.")}</p>}
+      <GoldButton type="submit" loading={busy} disabled={trucks.length === 0}>
+        {w("Create & dispatch load", "Crear y despachar carga")}
       </GoldButton>
     </form>
+    </>
   );
 }
 
 export function UnitForm({
   snapshot,
   kind: initial,
+  fixedKind = false,
   t,
   act,
   onDone,
 }: {
   snapshot: FleetSnapshot;
   kind: "truck" | "trailer";
+  fixedKind?: boolean;
   t: T;
   act: Act;
   onDone: () => void;
@@ -286,12 +300,12 @@ export function UnitForm({
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <Field id="kind" label={t("equipment")}>
+      {!fixedKind && <Field id="kind" label={t("equipment")}>
         <SelectInput id="kind" value={v.kind} onChange={(e) => set("kind", e.target.value)}>
           <option value="truck">{t("truck")}</option>
           <option value="trailer">{t("trailer")}</option>
         </SelectInput>
-      </Field>
+      </Field>}
       <Field id="unitNumber" label={t("unit")}>
         <TextInput id="unitNumber" required maxLength={20} value={v.unitNumber ?? ""} onChange={(e) => set("unitNumber", e.target.value)} />
       </Field>
@@ -498,3 +512,4 @@ export function SignoffSection({
     </section>
   );
 }
+

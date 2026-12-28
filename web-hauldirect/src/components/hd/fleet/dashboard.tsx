@@ -51,7 +51,6 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const query = useQuery({ queryKey: key, queryFn: () => operatorFetch<FleetSnapshot>(user, "/api/fleet"), refetchInterval: 10_000, retry: 1 });
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
-  const [afterTruckNew, setAfterTruckNew] = useState(false);
   const [form, setForm] = useState<"load" | "truck" | "trailer" | null>(null);
   const [signoffId, setSignoffId] = useState("");
   const [fleetWanted, setFleetWanted] = useState(false);
@@ -112,7 +111,6 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const closeForm = () => {
     setForm(null);
     setLeadId("");
-    setAfterTruckNew(false);
   };
   const addTruck = () => {
     setFleetWanted(trucks.length >= 1);
@@ -122,8 +120,8 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const startNew = () => {
     setError("");
     setLeadId("");
-    setAfterTruckNew(!trucks.length);
-    setForm(trucks.length > 0 ? "load" : "truck");
+    if (!owner) return;
+    setForm("load");
   };
   const leads = data && data.leads.length > 0 ? (
     <section className="mt-6" aria-label={t("directLead")}>
@@ -140,7 +138,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                 {lead.email && <a className="break-all" href={`mailto:${encodeURIComponent(lead.email)}`}>{lead.email}</a>}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="bg-gold h-9 rounded-full px-4 text-[13px] font-semibold text-[#0A0C10]" onClick={() => { setLeadId(lead.id); setError(""); setAfterTruckNew(!trucks.length); setForm(trucks.length ? "load" : "truck"); }}>{t("book")}</button>
+                <button type="button" className="bg-gold h-9 rounded-full px-4 text-[13px] font-semibold text-[#0A0C10]" onClick={() => { setLeadId(lead.id); setError(""); setForm("load"); }}>{t("book")}</button>
                 <button type="button" className={small} onClick={() => void act({ action: "dismissLead", id: lead.id })}>{t("dismiss")}</button>
               </div>
             </Card>
@@ -157,7 +155,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           <Wordmark size="sm" />
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          {owner && <button type="button" onClick={startNew} className={cn(small, "bg-gold text-[#0A0C10] sm:hidden")}><Plus className="size-4" />{w("New transport", "Nuevo transporte")}</button>}
+          {owner && <button type="button" onClick={startNew} className={cn(small, "bg-gold text-[#0A0C10] sm:hidden")}><Plus className="size-4" />{w("Create Load", "Crear carga")}</button>}
           {data && (
             <Link to={owner ? "/operator" : "/driver"} className={small}>
               {t(owner ? "requests" : "driverHome")}
@@ -204,7 +202,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
               <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">{owner ? w("Live Operations", "Operaciones") : t("myLoads")}</h1>
               <p className="mt-0.5 text-sm text-[#C7CCD3]/75">{owner ? (fleet ? w("Fleet dispatch", "Despacho de flota") : w("Owner-operator dispatch", "Despacho de propietario-operador")) : w("Assigned transports", "Transportes asignados")}</p>
             </div>
-            {owner && <GoldButton onClick={startNew} className="h-11 w-auto rounded-lg px-4 text-sm shadow-none"><Plus className="size-5" />{w("New Transport", "Nuevo transporte")}</GoldButton>}
+            {owner && <GoldButton onClick={startNew} className="h-auto min-h-12 w-full rounded-lg px-5 py-3 text-base shadow-none sm:w-auto"><Plus className="size-5" />{w("Create Shipment / Load", "Crear envío / carga")}</GoldButton>}
           </div>
           {error && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 px-4 py-3 text-sm">{error}</p>}
           <DispatchControls lang={lang} counts={counts} filter={dispatchFilter} onFilter={setDispatchFilter} layout={dispatchLayout} onLayout={setDispatchLayout} />
@@ -244,7 +242,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                     <h2 className="flex items-center gap-2 text-base font-bold"><Truck className="size-4 text-hd-gold-hi" />{fleet ? w("Fleet & equipment", "Flota y equipo") : w("My equipment", "Mi equipo")}</h2>
                     <span className="text-xs font-semibold tabular-nums text-hd-gold-hi">{trucks.length} {w(trucks.length === 1 ? "truck" : "trucks", trucks.length === 1 ? "camión" : "camiones")}</span>
                   </div>
-                  {trucks.length === 0 ? <p className="mt-3 text-sm text-[#C7CCD3]/75">{w("Add your truck when you're ready to dispatch. You can explore the workspace first.", "Agrega tu camión cuando estés listo para despachar. Puedes explorar el espacio primero.")}</p> : (
+                  {trucks.length === 0 ? <p className="mt-3 text-sm text-[#C7CCD3]/75">{w("Create a shipment now. Add your truck before dispatching.", "Crea un envío ahora. Agrega tu camión antes de despacharlo.")}</p> : (
                     <ul className="mt-3 divide-y divide-hd-gold/15">
                       {data.units.map((u) => (
                         <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -272,10 +270,10 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
             </aside>
           </div>
           </>}
-          <Drawer open={form !== null} title={form === "load" ? workspaceLabel(lang,"New Transport","Nuevo transporte") : t("addUnit")} onClose={closeForm}>
+          <Drawer open={form !== null} title={form === "load" ? workspaceLabel(lang,"Create Shipment / Load","Crear envío / carga") : t("addUnit")} onClose={closeForm}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
-            {form === "load" && <LoadForm key={leadId} lead={data.leads.find((l) => l.id === leadId)} snapshot={data} trucks={trucks} single={single} t={t} act={act} lang={lang} draft={leadId ? null : draft} onDraft={leadId ? undefined : updateDraft} draftStored={draftStored} onDone={() => { if (!leadId) updateDraft(null); closeForm(); setTransportRevision(v => v + 1); setView("transports"); }} />}
-            {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={() => { if (form === "truck" && afterTruckNew) { setAfterTruckNew(false); setForm("load"); } else closeForm(); }} />}
+            {form === "load" && <LoadForm key={leadId} lead={data.leads.find((l) => l.id === leadId)} snapshot={data} trucks={trucks} single={single} t={t} act={act} lang={lang} draft={leadId ? null : draft} onDraft={leadId ? undefined : updateDraft} draftStored={draftStored} onDone={() => { if (!leadId) updateDraft(null); closeForm(); setTransportRevision(v => v + 1); if (view === "dispatch") { setDispatchFilter("active"); setDispatchSearch(""); setTruckFilter(""); setDriverFilter(""); } else setView("transports"); }} />}
+            {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={closeForm} />}
           </Drawer>
           <Drawer open={Boolean(billing)} title={t("invoice")} onClose={() => setInvoiceLoadId("")}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
@@ -501,7 +499,7 @@ function LoadCards({ title, loads, snapshot, fleet, t, act, busyId, onSignoff, o
     <section className="mt-4" aria-label={title}>
       <h2 className="text-[17px] font-semibold">{title}</h2>
       {loads.length === 0 ? (
-        <Card className="mt-3 flex min-h-[180px] flex-col items-center justify-center rounded-xl text-center"><ClipboardList className="size-8 text-hd-gold-hi" /><p className="mt-3 text-sm text-[#C7CCD3]/75">{emptyMessage}</p>{onNew && <button type="button" className={cn(small, "mt-3")} onClick={onNew}><Plus className="size-4" />{workspaceLabel(lang,"New transport","Nuevo transporte")}</button>}</Card>
+        <Card className="mt-3 flex min-h-[180px] flex-col items-center justify-center rounded-xl text-center"><ClipboardList className="size-8 text-hd-gold-hi" /><p className="mt-3 text-sm text-[#C7CCD3]/75">{emptyMessage}</p>{onNew && <button type="button" className={cn(small, "mt-3")} onClick={onNew}><Plus className="size-4" />{workspaceLabel(lang,"Create Shipment / Load","Crear envío / carga")}</button>}</Card>
       ) : (
         <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))]">
           {loads.map((load) => (
@@ -560,7 +558,7 @@ function LoadTable({
     <Card className="mt-4 rounded-xl p-4">
       <h2 className="text-[17px] font-semibold">{title}</h2>
       {loads.length === 0 ? (
-        <div className="mt-3"><p className="text-sm text-[#C7CCD3]/75">{emptyMessage}</p>{onNew && <button type="button" className={cn(small,"mt-3")} onClick={onNew}><Plus className="size-4" />{workspaceLabel(lang,"New transport","Nuevo transporte")}</button>}</div>
+        <div className="mt-3"><p className="text-sm text-[#C7CCD3]/75">{emptyMessage}</p>{onNew && <button type="button" className={cn(small,"mt-3")} onClick={onNew}><Plus className="size-4" />{workspaceLabel(lang,"Create Shipment / Load","Crear envío / carga")}</button>}</div>
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-[14px]">
