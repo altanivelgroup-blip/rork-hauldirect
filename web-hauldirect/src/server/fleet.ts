@@ -1,4 +1,5 @@
 import { DATE_PATTERN, TIME_PATTERN } from "@/lib/haul";
+import { FREIGHT_CATEGORIES, FREIGHT_NUMBERS, kindOf, VIN_PATTERN } from "@/lib/shipment-creation";
 import type { DriverProfile } from "@/lib/haul";
 import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
@@ -172,8 +173,22 @@ async function createLoad(account: Account, body: Record<string, unknown>, email
   }
   const equipment = EQUIPMENT.find((e) => e === body.equipment);
   if (!equipment) invalid("Choose the equipment type.");
-  const vin = text(body, "vin", 17).toUpperCase();
-  if (vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) invalid("A VIN is 17 letters and numbers, with no I, O, or Q.");
+  // New web clients choose a cargo type. Older native clients do not send
+  // shipmentKind and continue through the existing compatibility path.
+  const kind = kindOf(body.shipmentKind);
+  if (body.shipmentKind !== undefined && !kind) invalid("Choose Auto or Freight.");
+  if (kind && (!text(body, "originStreet", 160) || !text(body, "destStreet", 160))) invalid("Enter pickup and delivery street addresses.");
+  const vin = kind === "freight" ? "" : text(body, "vin", 17).toUpperCase();
+  if (vin && !VIN_PATTERN.test(vin)) invalid("A VIN is 17 letters and numbers, with no I, O, or Q.");
+  if (kind === "auto" && (!VIN_PATTERN.test(typeof body.vin === "string" ? body.vin.trim().toUpperCase() : "") || !VIN_PATTERN.test(vin) || !/^\d{4}$/.test(text(body, "year", 4)) || !text(body, "make", 40) || !text(body, "model", 60))) invalid("Enter a VIN, year, make and model.");
+  const cargoFields: Record<string, FieldValue> = kind ? { shipmentKind: kind } : {};
+  if (kind === "freight") {
+    const category = text(body, "freightCategory", 30);
+    if (!text(body, "commodity", 120) || !FREIGHT_CATEGORIES.some(([key]) => key === category)) invalid("Enter a commodity and category.");
+    cargoFields.freightCategory = category;
+    for (const [key,,,max] of FREIGHT_NUMBERS) cargoFields[key] = whole(body, key, max);
+    if (!cargoFields.freightWeightLbs) invalid("Enter the freight weight.");
+  }
   const rateCents = whole(body, "rateCents", 100_000_000);
   const loadedMiles = whole(body, "loadedMiles", 20_000);
   if (rateCents === 0 || loadedMiles === 0) invalid("Enter the gross rate and loaded miles.");
@@ -184,6 +199,7 @@ async function createLoad(account: Account, body: Record<string, unknown>, email
   const reference = "FL-" + [...bytes].map((b) => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[b % 32]).join("");
   const fields: Record<string, FieldValue> = {
     reference,
+    ...cargoFields,
     originBusiness: text(body, "originBusiness", 120),
     originStreet: text(body, "originStreet", 160),
     originZip: text(body, "originZip", 10),
@@ -194,12 +210,12 @@ async function createLoad(account: Account, body: Record<string, unknown>, email
     destZip: text(body, "destZip", 10),
     destContactName: text(body, "destContactName", 100),
     destContactPhone: text(body, "destContactPhone", 30),
-    vehicleTrim: text(body, "vehicleTrim", 60),
-    vehicleBody: text(body, "vehicleBody", 60),
-    vehicleDrive: text(body, "vehicleDrive", 60),
-    vehicleColor: text(body, "vehicleColor", 60),
-    odometer: text(body, "odometer", 12),
-    vehicleCondition: text(body, "vehicleCondition", 60),
+    vehicleTrim: kind === "freight" ? "" : text(body, "vehicleTrim", 60),
+    vehicleBody: kind === "freight" ? "" : text(body, "vehicleBody", 60),
+    vehicleDrive: kind === "freight" ? "" : text(body, "vehicleDrive", 60),
+    vehicleColor: kind === "freight" ? "" : text(body, "vehicleColor", 60),
+    odometer: kind === "freight" ? "" : text(body, "odometer", 12),
+    vehicleCondition: kind === "freight" ? "" : text(body, "vehicleCondition", 60),
     transportNotes: text(body, "transportNotes", 1000),
     originCity,
     originState,
@@ -210,10 +226,10 @@ async function createLoad(account: Account, body: Record<string, unknown>, email
     ...windows,
     equipment,
     vin,
-    year: text(body, "year", 4),
-    make: text(body, "make", 40),
-    model: text(body, "model", 60),
-    commodity: text(body, "commodity", 120),
+    year: kind === "freight" ? "" : text(body, "year", 4),
+    make: kind === "freight" ? "" : text(body, "make", 40),
+    model: kind === "freight" ? "" : text(body, "model", 60),
+    commodity: kind === "auto" ? "" : text(body, "commodity", 120),
     rateCents,
     loadedMiles,
     deadheadMiles: whole(body, "deadheadMiles", 20_000),
