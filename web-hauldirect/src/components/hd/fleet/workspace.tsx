@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2 } from "lucide-react";
+import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2, Compass, Ellipsis, Navigation, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -14,24 +14,27 @@ import { directoryOf, vehicleLabel, workspaceLabel } from "@/lib/transport-works
 import type { TransportDraft } from "@/lib/transport-workspace";
 import { cn } from "@/lib/utils";
 
-export type WorkspaceView = "home" | "transports" | "dispatch" | "messages" | "directory" | "profile";
+export type WorkspaceView = "home" | "transports" | "dispatch" | "messages" | "directory" | "profile" | "road" | "more";
 export { workspaceLabel } from "@/lib/transport-workspace";
 const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-hd-gold/40 px-4 text-sm font-semibold text-hd-gold-hi active:scale-[.98]";
 const tabs = [
   { key: "home", icon: Home, en: "Home", es: "Inicio" },
   { key: "transports", icon: Layers, en: "Transports", es: "Transportes" },
   { key: "dispatch", icon: Truck, en: "Dispatch", es: "Despacho" },
+  { key: "road", icon: Compass, en: "Road", es: "Ruta" },
   { key: "messages", icon: MessageSquare, en: "Messages", es: "Mensajes" },
   { key: "directory", icon: ContactRound, en: "Directory", es: "Directorio" },
   { key: "profile", icon: UserRound, en: "Profile", es: "Perfil" },
+  { key: "more", icon: Ellipsis, en: "More", es: "Más" },
 ] as const;
 
 export function WorkspaceNav({ view, onView, onNew, owner, lang, requests }: { view: WorkspaceView; onView: (v: WorkspaceView) => void; onNew: () => void; owner: boolean; lang: Lang; requests: number }) {
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
-  const links = tabs.filter((tab) => owner || (tab.key !== "messages" && tab.key !== "directory"));
+  const links = tabs.filter((tab) => tab.key !== "more" && (owner || tab.key !== "directory"));
+  const mobileTabs = tabs.filter(tab=>["home","transports","road","messages","more"].includes(tab.key));
   function tabButton(tab: typeof tabs[number], mode: "sidebar" | "tablet" | "mobile") {
     const mobile = mode === "mobile";
-    const selected = view === tab.key;
+    const selected = view === tab.key || (mobile && tab.key==="more" && ["dispatch","directory","profile"].includes(view));
     return <button key={tab.key} type="button" aria-current={selected ? "page" : undefined} aria-label={tab[lang]} onClick={() => onView(tab.key)}
       className={cn("relative flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-hd-gold",
         mode === "sidebar" ? "w-full justify-start border-l-2 text-left" : "justify-center",
@@ -53,7 +56,7 @@ export function WorkspaceNav({ view, onView, onNew, owner, lang, requests }: { v
       {owner && <div className="ml-auto">{newButton}</div>}
     </nav>
     <nav aria-label={w("Mobile navigation", "Navegación móvil")} className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-0.5 border-t border-hd-gold/30 bg-[#10151F]/95 px-1 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
-      {links.map(tab => tabButton(tab, "mobile"))}
+      {mobileTabs.map(tab => tabButton(tab, "mobile"))}
     </nav>
   </>;
 }
@@ -69,6 +72,7 @@ export function WorkspaceHome({ data, lang, onView, onNew, onCard, onSignoff, re
   const next = active.filter(l => l.status === "booked" || l.status === "en_route").sort((a,b) => a.pickupDate.localeCompare(b.pickupDate))[0];
   const company = data.profile?.companyName || "HaulDirect";
   return <section className="mt-5 grid gap-5 lg:grid-cols-[1.05fr_1fr]">
+    <div className="sm:hidden grid grid-cols-2 gap-2"><button type="button" onClick={()=>onView("road")} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-hd-gold/40 bg-[#141A24] font-semibold text-hd-gold-hi"><Navigation className="size-5"/>{w("Road command","Control de ruta")}</button><button type="button" onClick={()=>onView("messages")} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-hd-gold/40 bg-[#141A24] font-semibold text-hd-gold-hi"><MessageSquare className="size-5"/>{w("Messages","Mensajes")}</button></div>
     <div>
       <div className="relative min-h-[225px] overflow-hidden rounded-[24px] border border-hd-gold/30 sm:min-h-[290px]">
         <img src="/images/hero-escalade-trailer.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -128,11 +132,11 @@ export function WorkspaceDirectory({ data, lang, onInvoice }: { data: FleetSnaps
   </div></section>;
 }
 
-export function WorkspaceProfile({ data, lang, email, onCard }: { data: FleetSnapshot; lang: Lang; email: string; onCard: () => void }) {
+export function WorkspaceProfile({ data, lang, email, onCard, review = false }: { review?: boolean; data: FleetSnapshot; lang: Lang; email: string; onCard: () => void }) {
   const w = (en: string, es: string) => workspaceLabel(lang,en,es);
   const p = data.profile;
   const fields = [[w("Company","Empresa"),p?.companyName],[w("Driver","Conductor"),p?.driverName],["USDOT",p?.usdot],["MC",p?.mc],[w("Insurance","Seguro"),p?.insurance],[w("Phone","Teléfono"),p?.phone]];
-  return <section className="mt-6 max-w-2xl"><h1 className="text-[30px] font-bold">{w("Profile","Perfil")}</h1><Card className="mt-4"><div className="flex items-center gap-4"><div className="bg-gold grid size-14 shrink-0 place-items-center rounded-full text-xl font-black text-[#0A0C10]">HD</div><div><p className="text-xl font-bold">{p?.driverName || data.me.name}</p><p className="break-all text-sm text-[#C7CCD3]">{email}</p></div></div><button type="button" className="mt-5 flex w-full items-center gap-3 rounded-xl border border-hd-gold/30 p-4 text-left font-semibold" onClick={onCard}><QrCode className="size-6 text-hd-gold-hi"/><span className="flex-1">{w("My QR Card","Mi tarjeta QR")}</span><ChevronRight className="size-5 text-hd-gold-hi"/></button></Card><Card className="mt-4"><h2 className="font-semibold">{w("Carrier details","Datos del transportista")}</h2><dl className="mt-2 divide-y divide-hd-gold/15">{fields.map(([label,value]) => <div key={label} className="flex justify-between gap-3 py-3 text-sm"><dt className="text-[#C7CCD3]">{label}</dt><dd className="max-w-[62%] text-right">{value || "—"}</dd></div>)}</dl>{data.me.role === "owner" && <GoldButton className="mt-3 h-11 text-sm" onClick={onCard}>{w("Edit carrier card","Editar tarjeta")}</GoldButton>}</Card><Card className="mt-4"><h2 className="font-semibold">{w("Data & Settings","Datos y ajustes")}</h2><div className="mt-3 flex items-center justify-between gap-3 text-sm"><span>{w("Cloud connection","Conexión a la nube")}</span><span className="flex items-center gap-1.5 text-[#34C759]"><CheckCircle2 className="size-4"/>{w("Connected","Conectado")}</span></div><div className="mt-3 flex items-center justify-between gap-3 text-sm"><span>{w("Transport records","Registros")}</span><span>{data.loads.length}</span></div></Card></section>;
+  return <section className="mt-6 max-w-2xl"><h1 className="text-[30px] font-bold">{w("Profile","Perfil")}</h1><Card className="mt-4"><div className="flex items-center gap-4"><div className="bg-gold grid size-14 shrink-0 place-items-center rounded-full text-xl font-black text-[#0A0C10]">HD</div><div><p className="text-xl font-bold">{p?.driverName || data.me.name}</p><p className="break-all text-sm text-[#C7CCD3]">{email}</p></div></div><button type="button" className="mt-5 flex w-full items-center gap-3 rounded-xl border border-hd-gold/30 p-4 text-left font-semibold" onClick={onCard}><QrCode className="size-6 text-hd-gold-hi"/><span className="flex-1">{w("My QR Card","Mi tarjeta QR")}</span><ChevronRight className="size-5 text-hd-gold-hi"/></button></Card><Card className="mt-4"><h2 className="font-semibold">{w("Carrier details","Datos del transportista")}</h2><dl className="mt-2 divide-y divide-hd-gold/15">{fields.map(([label,value]) => <div key={label} className="flex justify-between gap-3 py-3 text-sm"><dt className="text-[#C7CCD3]">{label}</dt><dd className="max-w-[62%] text-right">{value || "—"}</dd></div>)}</dl>{data.me.role === "owner" && <GoldButton className="mt-3 h-11 text-sm" onClick={onCard}>{w("Edit carrier card","Editar tarjeta")}</GoldButton>}</Card><Card className="mt-4"><h2 className="font-semibold">{w("Data & Settings","Datos y ajustes")}</h2><div className="mt-3 flex items-center justify-between gap-3 text-sm"><span>{w("Cloud connection","Conexión a la nube")}</span><span className="flex items-center gap-1.5 text-[#34C759]"><CheckCircle2 className="size-4"/>{review?w("Not connected (preview)","Sin conexión (prueba)"):w("Connected","Conectado")}</span></div><div className="mt-3 flex items-center justify-between gap-3 text-sm"><span>{w("Transport records","Registros")}</span><span>{data.loads.length}</span></div></Card></section>;
 }
 
 export function WorkspaceMessages({ data, lang, children, review = false }: { review?: boolean; data: FleetSnapshot; lang: Lang; children: ReactNode }) {
@@ -140,3 +144,8 @@ export function WorkspaceMessages({ data, lang, children, review = false }: { re
   return <section className="mt-6"><h1 className="text-[30px] font-bold">{w("Messages & Requests","Mensajes y solicitudes")}</h1><p className="mt-2 text-sm text-[#C7CCD3]">{w("Direct requests received from your QR card. Reply by phone or email.","Solicitudes de tu tarjeta QR. Responde por teléfono o correo.")}</p>{data.leads.length ? children : <Card className="mt-4 py-12 text-center"><MessageSquare className="mx-auto size-12 text-hd-gold-hi"/><p className="mt-4 font-semibold">{w("No pending direct requests","No hay solicitudes pendientes")}</p><p className="mt-2 text-sm text-[#C7CCD3]">{w("When someone uses your business card to request transport, it arrives here.","Las solicitudes de transporte de tu tarjeta aparecen aquí.")}</p></Card>}{!review && <Link to="/operator" className={cn(action,"mt-4")}>{w("Open booking request console","Abrir consola de solicitudes")}<ChevronRight className="size-4"/></Link>}</section>;
 }
 
+
+export function WorkspaceMore({data,lang,onView,onCard,onSos}:{data:FleetSnapshot;lang:Lang;onView:(v:WorkspaceView)=>void;onCard:()=>void;onSos:()=>void}) {
+  const w=(en:string,es:string)=>workspaceLabel(lang,en,es);
+  return <section className="mt-5 space-y-4"><h1 className="text-3xl font-black">{w("More tools","Más herramientas")}</h1><div className="grid grid-cols-2 gap-3 sm:grid-cols-3"><Tile icon={Truck} title={w("Dispatch","Despacho")} detail={w("Manage your loads and equipment","Gestiona cargas y equipo")} onClick={()=>onView("dispatch")}/>{data.me.role==="owner"&&<Tile icon={ContactRound} title={w("Customer directory","Directorio de clientes")} detail={w("Contacts and requests","Contactos y solicitudes")} onClick={()=>onView("directory")}/>}<Tile icon={QrCode} title={w("Digital wallet","Cartera digital")} detail={w("Carrier card and QR","Tarjeta y QR")} onClick={onCard}/><Tile icon={UserRound} title={w("Profile","Perfil")} detail={w("Carrier settings","Configuración")} onClick={()=>onView("profile")}/><Tile icon={ShieldAlert} title="SOS" detail={w("Roadside assistance","Asistencia en carretera")} onClick={onSos}/></div></section>;
+}

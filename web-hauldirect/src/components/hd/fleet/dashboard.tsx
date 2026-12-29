@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { User } from "firebase/auth";
-import { AlertTriangle, ArrowRight, CalendarDays, CircleCheck, ClipboardList, LayoutGrid, List, Loader2, LogOut, PackageCheck, Plus, QrCode, ReceiptText, Search, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, CircleCheck, ClipboardList, LayoutGrid, List, Loader2, LogOut, PackageCheck, Plus, QrCode, ReceiptText, Search, ShieldAlert, Truck } from "lucide-react";
 import { useState } from "react";
-import { WorkspaceNav, WorkspaceHome, WorkspaceTransports, WorkspaceDirectory, WorkspaceProfile, WorkspaceMessages, workspaceLabel } from "@/components/hd/fleet/workspace";
+import { WorkspaceNav, WorkspaceHome, WorkspaceTransports, WorkspaceDirectory, WorkspaceProfile, WorkspaceMessages, WorkspaceMore, workspaceLabel } from "@/components/hd/fleet/workspace";
 import type { WorkspaceView } from "@/components/hd/fleet/workspace";
 import { loadDraft, writeDraft, vehicleLabel } from "@/lib/transport-workspace";
 import { dispatchCounts, dispatchToday, matchesDispatchFilter, matchesDispatchSearch, dispatchOverdueReason, dispatchMilestones, DISPATCH_FILTERS } from "@/lib/dispatch-view";
@@ -27,6 +27,9 @@ import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
 import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
 import { freightSummary } from "@/lib/shipment-creation";
+import { RoadWorkspace } from "@/components/hd/fleet/road-workspace";
+import { FleetMessaging } from "@/components/hd/fleet/fleet-messaging";
+import type { PreviewMessages } from "@/components/hd/fleet/fleet-messaging";
 import { builderAction, builderSnapshot } from "@/lib/builder-preview";
 
 const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
@@ -70,6 +73,10 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
   const [cardOpen, setCardOpen] = useState(false);
   const [leadId, setLeadId] = useState("");
   const [view, setView] = useState<WorkspaceView>("home");
+  const [previewMessages,setPreviewMessages]=useState<PreviewMessages>({});
+  const [roadSos,setRoadSos]=useState(false);
+  const navigateView=(next:WorkspaceView)=>{setRoadSos(false);setView(next);window.scrollTo({top:0,behavior:"instant"});};
+  const roadside=()=>{setRoadSos(true);setView("road");window.scrollTo({top:0,behavior:"instant"});};
   const [dispatchFilter, setDispatchFilter] = useState<DispatchFilter>("active");
   const [dispatchSearch, setDispatchSearch] = useState("");
   const [dispatchLayout, setDispatchLayout] = useState<"cards" | "table">("cards");
@@ -201,6 +208,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
           <button type="button" className={small} onClick={() => setCardOpen(true)} disabled={!data}>
             <QrCode className="size-4" /> {t("myCard")}
           </button>
+          <button type="button" onClick={roadside} className="flex h-9 items-center gap-1.5 rounded-full border border-red-400/50 bg-red-500/10 px-3 text-sm font-bold text-red-300"><ShieldAlert className="size-4"/>SOS</button>
           <AppearanceButton lang={lang} />
           <LanguageToggle lang={lang} onChange={onLang} />
           <button type="button" onClick={() => { if (user && !preview) writeDraft(user.uid, null); onSignOut(); }} aria-label={t("signOut")} className={small}>
@@ -225,19 +233,21 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
         </div>
       ) : (
         <main className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-5">
-          <WorkspaceNav view={view} onView={setView} onNew={startNew} owner={owner} lang={lang} requests={data.leads.length} />
+          <WorkspaceNav view={view} onView={navigateView} onNew={startNew} owner={owner} lang={lang} requests={data.leads.length} />
           <div className="min-w-0">
           {error && view !== "dispatch" && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 p-3 text-sm">{error}</p>}
           {!draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
-          {view === "home" && <WorkspaceHome review={preview} data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
-          {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
+          {view === "home" && <WorkspaceHome review={preview} data={data} lang={lang} onView={navigateView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
+          {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={navigateView} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
-          {view === "messages" && owner && <WorkspaceMessages review={preview} data={data} lang={lang}>{leads}</WorkspaceMessages>}
-          {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user?.email || ""} onCard={() => setCardOpen(true)} />}
+          {view === "messages" && <section className="mt-5"><h1 className="text-3xl font-black">{w("Messages","Mensajes")}</h1><FleetMessaging data={data} user={user} preview={preview} lang={lang} previewMessages={previewMessages} onPreviewMessages={setPreviewMessages}/>{owner&&<WorkspaceMessages review={preview} data={data} lang={lang}>{leads}</WorkspaceMessages>}</section>}
+          {view === "road" && <RoadWorkspace sosOpen={roadSos} onSosOpen={setRoadSos} data={data} lang={lang} review={preview} onNew={startNew} onDispatch={()=>navigateView("dispatch")}/>}
+          {view === "more" && <WorkspaceMore onSos={roadside} data={data} lang={lang} onView={navigateView} onCard={()=>setCardOpen(true)}/>}
+          {view === "profile" && <WorkspaceProfile review={preview} data={data} lang={lang} email={user?.email || ""} onCard={() => setCardOpen(true)} />}
           {view === "dispatch" && <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">{owner ? w("Live Operations", "Operaciones") : t("myLoads")}</h1>
+              <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">{owner ? (preview ? w("Preview Operations","Operaciones de prueba") : w("Live Operations", "Operaciones")) : t("myLoads")}</h1>
               <p className="mt-0.5 text-sm text-[#C7CCD3]/75">{owner ? (fleet ? w("Fleet dispatch", "Despacho de flota") : w("Owner-operator dispatch", "Despacho de propietario-operador")) : w("Assigned transports", "Transportes asignados")}</p>
             </div>
             {owner && <GoldButton onClick={startNew} className="h-auto min-h-12 w-full rounded-lg px-5 py-3 text-base shadow-none sm:w-auto"><Plus className="size-5" />{w("Create Shipment / Load", "Crear envío / carga")}</GoldButton>}

@@ -41,6 +41,7 @@ import { Route as ApiFleetAppearanceRouteImport } from './routes/api/fleet/appea
 import { Route as ApiFleetCardRouteImport } from './routes/api/fleet/card'
 import { Route as ApiFleetFileRouteImport } from './routes/api/fleet/file'
 import { Route as ApiFleetLogoRouteImport } from './routes/api/fleet/logo'
+import { Route as ApiFleetMessagesRouteImport } from './routes/api/fleet/messages'
 import { Route as ApiOperatorDriversRouteImport } from './routes/api/operator/drivers'
 import { Route as ApiOperatorJobsRouteImport } from './routes/api/operator/jobs'
 import { Route as ApiOperatorMeRouteImport } from './routes/api/operator/me'
@@ -214,6 +215,11 @@ const ApiFleetLogoRoute = ApiFleetLogoRouteImport.update({
   path: '/api/fleet/logo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFleetMessagesRoute = ApiFleetMessagesRouteImport.update({
+  id: '/api/fleet/messages',
+  path: '/api/fleet/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOperatorDriversRoute = ApiOperatorDriversRouteImport.update({
   id: '/api/operator/drivers',
   path: '/api/operator/drivers',
@@ -307,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/fleet/logo': typeof ApiFleetLogoRoute
+  '/api/fleet/messages': typeof ApiFleetMessagesRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -353,6 +360,7 @@ export interface FileRoutesByTo {
   '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/fleet/logo': typeof ApiFleetLogoRoute
+  '/api/fleet/messages': typeof ApiFleetMessagesRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -400,6 +408,7 @@ export interface FileRoutesById {
   '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
   '/api/fleet/logo': typeof ApiFleetLogoRoute
+  '/api/fleet/messages': typeof ApiFleetMessagesRoute
   '/api/operator/drivers': typeof ApiOperatorDriversRoute
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
@@ -448,6 +457,7 @@ export interface FileRouteTypes {
     | '/api/fleet/card'
     | '/api/fleet/file'
     | '/api/fleet/logo'
+    | '/api/fleet/messages'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/api/fleet/card'
     | '/api/fleet/file'
     | '/api/fleet/logo'
+    | '/api/fleet/messages'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -540,6 +551,7 @@ export interface FileRouteTypes {
     | '/api/fleet/card'
     | '/api/fleet/file'
     | '/api/fleet/logo'
+    | '/api/fleet/messages'
     | '/api/operator/drivers'
     | '/api/operator/jobs'
     | '/api/operator/me'
@@ -587,6 +599,7 @@ export interface RootRouteChildren {
   ApiFleetCardRoute: typeof ApiFleetCardRoute
   ApiFleetFileRoute: typeof ApiFleetFileRoute
   ApiFleetLogoRoute: typeof ApiFleetLogoRoute
+  ApiFleetMessagesRoute: typeof ApiFleetMessagesRoute
   ApiOperatorDriversRoute: typeof ApiOperatorDriversRoute
   ApiOperatorJobsRoute: typeof ApiOperatorJobsRoute
   ApiOperatorMeRoute: typeof ApiOperatorMeRoute
@@ -828,6 +841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFleetLogoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fleet/messages': {
+      id: '/api/fleet/messages'
+      path: '/api/fleet/messages'
+      fullPath: '/api/fleet/messages'
+      preLoaderRoute: typeof ApiFleetMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/operator/drivers': {
       id: '/api/operator/drivers'
       path: '/api/operator/drivers'
@@ -947,6 +967,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFleetCardRoute: ApiFleetCardRoute,
   ApiFleetFileRoute: ApiFleetFileRoute,
   ApiFleetLogoRoute: ApiFleetLogoRoute,
+  ApiFleetMessagesRoute: ApiFleetMessagesRoute,
   ApiOperatorDriversRoute: ApiOperatorDriversRoute,
   ApiOperatorJobsRoute: ApiOperatorJobsRoute,
   ApiOperatorMeRoute: ApiOperatorMeRoute,

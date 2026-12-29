@@ -343,3 +343,16 @@ export async function deleteAuthUser(account: Account, email: string): Promise<v
     body: JSON.stringify({ localId }),
   });
 }
+
+// Most recent messages within ONE server-derived assignment thread. No composite index
+// or broad collection scan; messages are separate immutable documents.
+export async function fsListLatestThreadMessages(account: Account, threadId: string, limit = 100): Promise<FsDoc[]> {
+  if (!/^[0-9a-f]{64}$/.test(threadId) || !Number.isInteger(limit) || limit<1 || limit>100) throw new Error("Invalid message thread.");
+  const headers=await authHeaders(account);
+  const response=await fetch(`${documentsUrl}/fleetMessageThreads/${threadId}:runQuery`,{method:"POST",headers,body:JSON.stringify({
+    structuredQuery:{from:[{collectionId:"messages"}],orderBy:[{field:{fieldPath:"createdAt"},direction:"DESCENDING"}],limit},
+  })});
+  if(!response.ok)throw new Error("Could not read shipment messages.");
+  const rows=await response.json() as Array<{document?:{name:string;fields?:Record<string,unknown>;updateTime?:string}}>;
+  return rows.filter(row=>row.document).map(row=>decodeDoc(row.document!));
+}
