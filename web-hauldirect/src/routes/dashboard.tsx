@@ -7,6 +7,7 @@ import { AppearanceProvider } from "@/components/hd/appearance";
 import { Card, Wordmark } from "@/components/hd/brand";
 import { FleetDashboard, LanguageToggle } from "@/components/hd/fleet/dashboard";
 import { OperatorBackdrop } from "@/components/hd/operator-shell";
+import { BuilderPreviewEntry } from "@/components/hd/fleet/builder-preview-entry";
 import { getPublicConfig } from "@/lib/config.functions";
 import { translate } from "@/lib/fleet-i18n";
 import type { Lang } from "@/lib/fleet-i18n";
@@ -22,7 +23,8 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function DashboardPage() {
-  const { firebase } = Route.useLoaderData();
+  const config = Route.useLoaderData();
+  const { firebase } = config;
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [lang, setLang] = useState<Lang>("en");
 
@@ -58,6 +60,8 @@ function DashboardPage() {
     const { signOut: end } = await import("firebase/auth");
     await end(await getOperatorAuth(firebase));
   }
+
+  if (!firebase && config.builderPreview) return <BuilderPreviewEntry config={config}/>;
 
   return (
     <OperatorBackdrop>

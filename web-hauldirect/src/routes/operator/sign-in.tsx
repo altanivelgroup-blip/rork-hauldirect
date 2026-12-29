@@ -7,6 +7,7 @@ import { GoldButton } from "@/components/hd/brand";
 import { Field, TextInput } from "@/components/hd/fields";
 import { AuthShell, NotConnected, OperatorBackdrop, useOperatorSession } from "@/components/hd/operator-shell";
 import type { OperatorSession } from "@/components/hd/operator-shell";
+import { BuilderPreviewEntry } from "@/components/hd/fleet/builder-preview-entry";
 import { getPublicConfig } from "@/lib/config.functions";
 import { authErrorMessage } from "@/lib/firebase-client";
 import { seo } from "@/lib/seo";
@@ -31,6 +32,7 @@ function OperatorSignInPage() {
   }, [session.status, navigate]);
 
   if (!config.firebase) {
+    if (config.builderPreview) return <BuilderPreviewEntry config={config}/>;
     return (
       <OperatorBackdrop>
         <NotConnected config={config} />

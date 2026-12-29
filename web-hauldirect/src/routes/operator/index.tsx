@@ -30,6 +30,7 @@ import {
   operatorFetch,
   useOperatorSession,
 } from "@/components/hd/operator-shell";
+import { BuilderPreviewEntry } from "@/components/hd/fleet/builder-preview-entry";
 import { getPublicConfig } from "@/lib/config.functions";
 import { seo } from "@/lib/seo";
 import { formatPhone, formatPickupDate, isoDate } from "@/lib/transport-request";
@@ -57,6 +58,7 @@ function OperatorDashboardPage() {
   }, [leave, navigate]);
 
   if (!config.firebase) {
+    if (config.builderPreview) return <BuilderPreviewEntry config={config}/>;
     return (
       <OperatorBackdrop>
         <NotConnected config={config} />

@@ -27,6 +27,7 @@ import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
 import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
 import { freightSummary } from "@/lib/shipment-creation";
+import { builderAction, builderSnapshot } from "@/lib/builder-preview";
 
 const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
 const compactSelect = "h-9 rounded-[10px] text-[14px]";
@@ -49,11 +50,14 @@ export function LanguageToggle({ lang, onChange }: { lang: Lang; onChange: (lang
   );
 }
 
-export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; lang: Lang; onLang: (l: Lang) => void; onSignOut: () => void }) {
+type DashboardProps = { lang: Lang; onLang: (l: Lang) => void; onSignOut: () => void } & ({ user: User; preview?: never } | { user?: never; preview: true });
+
+export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: DashboardProps) {
   const t = translator(lang);
   const client = useQueryClient();
-  const key = ["fleet", user.uid];
-  const query = useQuery({ queryKey: key, queryFn: () => operatorFetch<FleetSnapshot>(user, "/api/fleet"), refetchInterval: 10_000, retry: 1 });
+  const key = ["fleet", user?.uid ?? "isolated-builder-preview"];
+  const [localData, setLocalData] = useState(() => preview ? builderSnapshot() : null);
+  const query = useQuery({ queryKey: key, enabled: Boolean(user && !preview), queryFn: () => { if (!user || preview) throw new Error("Live access requires sign-in."); return operatorFetch<FleetSnapshot>(user, "/api/fleet"); }, refetchInterval: preview ? false : 10_000, retry: 1 });
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [form, setForm] = useState<"load" | "truck" | "trailer" | null>(null);
@@ -70,14 +74,15 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const [dispatchSearch, setDispatchSearch] = useState("");
   const [dispatchLayout, setDispatchLayout] = useState<"cards" | "table">("cards");
   const [transportRevision, setTransportRevision] = useState(0);
-  const [draft, setDraft] = useState<TransportDraft | null>(() => loadDraft(user.uid));
-  const [draftStored, setDraftStored] = useState(true);
+  const [draft, setDraft] = useState<TransportDraft | null>(() => user && !preview ? loadDraft(user.uid) : null);
+  const [draftStored, setDraftStored] = useState(!preview);
   const updateDraft = (next: TransportDraft | null) => {
     setDraft(next);
-    setDraftStored(writeDraft(user.uid, next));
+    setDraftStored(user && !preview ? writeDraft(user.uid, next) : false);
   };
 
   const apply = (next: FleetSnapshot) => {
+    if (preview) { setLocalData(next); return; }
     void client.cancelQueries({ queryKey: key });
     client.setQueryData(key, next);
   };
@@ -85,18 +90,20 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
     setError("");
     setBusyId(typeof body.id === "string" ? body.id : "");
     try {
+      if (preview && localData) { apply(builderAction(localData, body)); return true; }
+      if (!user) throw new Error("Sign in to continue.");
       apply(await operatorFetch<FleetSnapshot>(user, "/api/fleet", { method: "POST", body: JSON.stringify(body) }));
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : t("retry"));
-      void client.invalidateQueries({ queryKey: key });
+      if (!preview) void client.invalidateQueries({ queryKey: key });
       return false;
     } finally {
       setBusyId("");
     }
   };
 
-  const data = query.data;
+  const data = preview ? localData : query.data;
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const owner = data?.me.role === "owner";
   const trucks = data?.units.filter((u) => u.kind === "truck") ?? [];
@@ -164,7 +171,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   // Shipment creation is a dedicated page, not a narrow drawer. Other
   // drawers (equipment, invoice, card and evidence) retain their workflows.
   if (form === "load" && data && owner) return <ShipmentWorkspace
-    key={leadId || "new"} snapshot={data} trucks={trucks} single={single} act={act} lang={lang}
+    key={leadId || "new"} review={preview} snapshot={data} trucks={trucks} single={single} act={act} lang={lang}
     lead={data.leads.find(l => l.id === leadId)} draft={leadId ? null : draft}
     onDraft={leadId ? undefined : updateDraft} draftStored={draftStored} error={error}
     topActions={<><AppearanceButton lang={lang}/><LanguageToggle lang={lang} onChange={onLang}/></>}
@@ -186,7 +193,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           {owner && <button type="button" onClick={startNew} className={cn(small, "bg-gold text-[#0A0C10] sm:hidden")}><Plus className="size-4" />{w("Create Load", "Crear carga")}</button>}
-          {data && (
+          {data && !preview && (
             <Link to={owner ? "/operator" : "/driver"} className={small}>
               {t(owner ? "requests" : "driverHome")}
             </Link>
@@ -196,12 +203,13 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           </button>
           <AppearanceButton lang={lang} />
           <LanguageToggle lang={lang} onChange={onLang} />
-          <button type="button" onClick={() => { writeDraft(user.uid, null); onSignOut(); }} aria-label={t("signOut")} className={small}>
+          <button type="button" onClick={() => { if (user && !preview) writeDraft(user.uid, null); onSignOut(); }} aria-label={t("signOut")} className={small}>
             <LogOut className="size-4" />
           </button>
         </div>
       </header>
 
+      {preview && <div role="status" className="mt-4 rounded-lg border border-hd-gold/30 bg-hd-gold/10 p-3 text-sm font-semibold text-hd-gold-hi">{w("BUILDER PREVIEW · Test data only. No Firebase access, emails, or live dispatch. Changes reset when you leave.", "VISTA DE CONSTRUCCIÓN · Solo datos de prueba. Sin acceso a Firebase, correo ni despacho real.")}</div>}
       {!data ? (
         <div className="grid min-h-[50vh] place-items-center text-center">
           {query.isError ? (
@@ -221,11 +229,11 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           <div className="min-w-0">
           {error && view !== "dispatch" && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 p-3 text-sm">{error}</p>}
           {!draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
-          {view === "home" && <WorkspaceHome data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
+          {view === "home" && <WorkspaceHome review={preview} data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
           {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
-          {view === "messages" && owner && <WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages>}
-          {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} />}
+          {view === "messages" && owner && <WorkspaceMessages review={preview} data={data} lang={lang}>{leads}</WorkspaceMessages>}
+          {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user?.email || ""} onCard={() => setCardOpen(true)} />}
           {view === "dispatch" && <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -306,11 +314,13 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           </Drawer>
           <Drawer open={Boolean(billing)} title={t("invoice")} onClose={() => setInvoiceLoadId("")}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
-            {billing && <InvoicePanel key={billing.id} load={billing} data={data} t={t} lang={lang} act={act} />}
+            {billing && preview && <p>Invoice sending and payment records require a connected operator account.</p>}
+            {billing && user && !preview && <InvoicePanel key={billing.id} load={billing} data={data} t={t} lang={lang} act={act} />}
           </Drawer>
           <Drawer open={cardOpen} title={t("myCard")} onClose={() => setCardOpen(false)}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
-            {cardOpen && <CardPanel data={data} user={user} t={t} lang={lang} act={act} onSnapshot={apply} />}
+            {cardOpen && preview && <p>The live business card requires a connected operator account.</p>}
+            {cardOpen && user && !preview && <CardPanel data={data} user={user} t={t} lang={lang} act={act} onSnapshot={apply} />}
           </Drawer>
           <Drawer open={Boolean(signing)} title={w("Inspection photos & signatures", "Fotos de inspección y firmas")} onClose={() => setSignoffId("")}>
             {signing && (
@@ -328,7 +338,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                   {signing.transportNotes && <p className="mt-3 whitespace-pre-wrap text-[#C7CCD3]">{signing.transportNotes}</p>}
                 </Card>}
                 <EvidenceActions load={signing} lang={lang} selectedPhase={signoffPhase} onOpen={openEvidence} />
-                <SignoffSection key={`${signing.id}-${signoffPhase}`} user={user} load={signing} phase={signoffPhase} t={t} lang={lang} onSnapshot={apply} />
+                {user && !preview ? <SignoffSection key={`${signing.id}-${signoffPhase}`} user={user} load={signing} phase={signoffPhase} t={t} lang={lang} onSnapshot={apply} /> : <p className="text-sm text-[#C7CCD3]">Live photo uploads and signatures require a connected operator account. No evidence is simulated.</p>}
                 {error && <p role="alert" className="text-sm font-semibold text-[#E5484D]">{error}</p>}
                 {requiredEvidenceForAdvance(signing.status) === signoffPhase && <GoldButton type="button" disabled={!phaseComplete(signing[signoffPhase]) || busyId === signing.id} loading={busyId === signing.id} onClick={async () => {
                   if (await act({ action: "advance", id: signing.id, from: signing.status })) setSignoffId("");

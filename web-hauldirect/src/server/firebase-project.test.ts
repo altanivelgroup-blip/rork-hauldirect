@@ -19,3 +19,19 @@ it("recognizes only HaulDirect's project and returns body-safe public configurat
   expect(serviceAccount()?.project_id).toBe("hauldirect-16e5a");
   expect(publicConfig()).toEqual({ mode: "live", firebase: { apiKey: "public-test-key", authDomain: "hauldirect-16e5a.firebaseapp.com", projectId: "hauldirect-16e5a" } });
 });
+
+it("enables quick builder entry only on disconnected Vercel previews", () => {
+  vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "");
+  vi.stubEnv("FIREBASE_WEB_API_KEY", "");
+  for (const env of ["production","development",""]) {
+    vi.stubEnv("VERCEL_ENV",env);
+    expect(publicConfig().builderPreview).toBeUndefined();
+  }
+  vi.stubEnv("VERCEL_ENV","preview");
+  expect(publicConfig()).toEqual({mode:"demo",firebase:null,builderPreview:true});
+  vi.stubEnv("FIREBASE_WEB_API_KEY","public-test-key");
+  expect(publicConfig().builderPreview).toBeUndefined();
+  vi.stubEnv("FIREBASE_WEB_API_KEY","");
+  vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", JSON.stringify({project_id:"hauldirect-16e5a",client_email:"test@example.invalid",private_key:"dummy"}));
+  expect(publicConfig().builderPreview).toBeUndefined();
+});

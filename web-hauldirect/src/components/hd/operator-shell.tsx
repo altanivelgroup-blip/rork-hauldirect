@@ -161,7 +161,7 @@ function SetupRow({ ok, label, detail }: { ok: boolean; label: string; detail: s
   );
 }
 
-export function NotConnected({ config }: { config: PublicConfig }) {
+export function NotConnected({ config, previewAction }: { config: PublicConfig; previewAction?: ReactNode }) {
   return (
     <AuthShell>
       <Badge tone="gold">
@@ -172,6 +172,7 @@ export function NotConnected({ config }: { config: PublicConfig }) {
         The dashboard signs operators in with Firebase Email/Password on the HaulDirect project
         (hauldirect-16e5a). It opens as soon as the project is connected.
       </p>
+      {config.builderPreview && previewAction}
       <Card className="mt-6 divide-y divide-hd-gold/15 py-1">
         <SetupRow ok={config.firebase !== null} label="Firebase web config" detail="Lets operators sign in." />
         <SetupRow

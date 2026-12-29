@@ -100,6 +100,7 @@ export type SubmitResponse =
 export type PublicConfig = {
   // "live": submissions are written to Firestore by the server. "demo": the server is not connected yet.
   mode: "live" | "demo";
+  builderPreview?: true;
   firebase: { apiKey: string; authDomain: string; projectId: string } | null;
 };
 

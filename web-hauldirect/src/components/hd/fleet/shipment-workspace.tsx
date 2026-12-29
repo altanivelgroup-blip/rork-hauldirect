@@ -30,7 +30,8 @@ export function ShipmentTypePicker({ lang, onChoose }: { lang: Lang; onChoose: (
   </section>;
 }
 
-export function ShipmentWorkspace({ snapshot, trucks, single, act, lang, lead, draft, onDraft, draftStored, onClose, onDone, error, topActions }: {
+export function ShipmentWorkspace({ snapshot, trucks, single, act, lang, lead, draft, onDraft, draftStored, onClose, onDone, error, topActions, review = false }: {
+  review?: boolean;
   snapshot: FleetSnapshot; trucks: FleetUnit[]; single: boolean; act: Act; lang: Lang; lead?: Lead;
   draft?: TransportDraft | null; onDraft?: (draft: TransportDraft) => void; draftStored?: boolean;
   onClose: () => void; onDone: () => void; error?: string; topActions?: ReactNode;
@@ -57,6 +58,7 @@ export function ShipmentWorkspace({ snapshot, trucks, single, act, lang, lead, d
       </div>
     </header>
     <main className="mx-auto max-w-[1800px] px-4 py-4 sm:px-6">
+      {review && <div role="status" className="mb-4 rounded-lg border border-hd-gold/30 bg-hd-gold/10 p-3 text-sm font-semibold text-hd-gold-hi">{label("BUILDER PREVIEW · Test shipment only; no live dispatch or Firebase writes.", "VISTA DE CONSTRUCCIÓN · Envío de prueba; sin despacho real.")}</div>}
       {error && <p role="alert" className="mb-4 rounded-lg border border-red-400/50 bg-red-400/10 p-3 text-sm">{error}</p>}
       {!kind ? <ShipmentTypePicker lang={lang} onChoose={setKind}/> : <>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

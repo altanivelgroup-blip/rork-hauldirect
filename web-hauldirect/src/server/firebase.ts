@@ -44,8 +44,11 @@ export function serviceAccount(): ServiceAccount | null {
 
 export function publicConfig(): PublicConfig {
   const apiKey = readEnv("FIREBASE_WEB_API_KEY");
+  const connected = Boolean(serviceAccount());
+  const builderPreview = !connected && !apiKey && process.env.VERCEL_ENV === "preview";
   return {
-    mode: serviceAccount() ? "live" : "demo",
+    mode: connected ? "live" : "demo",
+    ...(builderPreview ? { builderPreview: true as const } : {}),
     firebase:
       apiKey === ""
         ? null
