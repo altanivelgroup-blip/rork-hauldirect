@@ -7,7 +7,7 @@ import { MODE, FIXTURE, PATHS, PARTNER, decodeBody, signedResponse } from './pro
 const key=randomBytes(32), origin='http://127.0.0.1:43210', incidentId='sim-'+'a'.repeat(32);
 const actor={uid:'test-auth-a',role:'driver',tenantId:'test-company-a',driverId:'test-driver-a',active:true};
 const input={mode:MODE,requestId:'test-request-a',category:'tire',vehicleClass:'class3_5_dually_hotshot',hasTrailer:true,locationFixture:FIXTURE};
-const validReceipt=()=>({mode:MODE,incidentId,state:'received',version:1,history:[{step:'received',at:Date.now()}]});
+const validReceipt=()=>({mode:MODE,driverTier:'commercial',incidentId,state:'received',version:1,history:[{step:'received',at:Date.now()}]});
 const errCode=code=>e=>e?.code===code;
 function harness(overrides={}) {
   const calls=[];
@@ -33,6 +33,7 @@ test('no auth resolver fails closed',()=>assert.throws(()=>harness({authorizeSes
 test('driver identity is derived by server, never accepted in intake',async()=>{
   const h=harness();const r=await h.sender.submit('session',input);
   assert.equal(r.mode,MODE);assert.equal(h.calls.length,1);
+  assert.equal(h.calls[0].body.driverTier,'commercial');
   assert.equal(h.calls[0].body.driverId,actor.driverId);
   assert.equal(h.calls[0].body.tenantId,actor.tenantId);
   assert.equal(h.calls[0].url,origin+PATHS.submit);
@@ -58,7 +59,8 @@ for(const value of [
 test('operator status uses a server-authorized driver membership',async()=>{
   const operator={uid:'test-owner-a',tenantId:actor.tenantId,role:'operator',active:true};
   const h=harness({authorizeSession:async()=>operator,canOperatorViewDriver:async(a,id)=>a===operator&&id===actor.driverId});
-  await h.sender.statusForOperator('session',incidentId,actor.driverId);
+  const receipt=await h.sender.statusForOperator('session',incidentId,actor.driverId);
+  assert.equal(receipt.driverTier,'commercial');
   assert.equal(h.calls[0].body.driverId,actor.driverId);
   assert.equal(h.calls[0].body.tenantId,actor.tenantId);
   await assert.rejects(h.sender.statusForOperator('session',incidentId,'test-other'),errCode('not_authorized'));
@@ -107,7 +109,7 @@ test('stale receipt rejected instead of rolling status backwards',async()=>{
   const h=harness({request:async(url,init)=>{
     const history=[{step:'received',at},{step:'acknowledged',at:at+1}].slice(0,next);
     return signedResponse({path:new URL(url).pathname,key,auth:{partner:PARTNER,nonce:init.headers.get('x-hd-nonce')},
-      status:200,value:{mode:MODE,incidentId,state:history.at(-1).step,version:next--,history}});
+      status:200,value:{mode:MODE,driverTier:'commercial',incidentId,state:history.at(-1).step,version:next--,history}});
   }});
   await h.sender.statusForDriver('session',incidentId);
   await assert.rejects(h.sender.statusForDriver('session',incidentId),errCode('stale_receipt'));
@@ -119,4 +121,30 @@ test('conflicting authenticated history rejected',async()=>{
     value:{...validReceipt(),history:[{step:'received',at:time++}]}})});
   await h.sender.statusForDriver('session',incidentId);
   await assert.rejects(h.sender.statusForDriver('session',incidentId),errCode('conflicting_receipt_history'));
+});
+
+for(const vehicleClass of ['car','suv','light_pickup']){
+  test('commercial sender rejects passenger operating equipment: '+vehicleClass,async()=>{
+    const h=harness();await assert.rejects(h.sender.submit('session',{...input,vehicleClass}),errCode('commercial_vehicle_required'));
+    assert.equal(h.calls.length,0);
+  });
+}
+for(const vehicleClass of ['class3_5_dually_hotshot','box_truck','class7_8_semi']){
+  test('sender derives commercial tier for '+vehicleClass,async()=>{
+    const h=harness();const receipt=await h.sender.submit('session',{...input,vehicleClass});
+    assert.equal(h.calls[0].body.vehicleClass,vehicleClass);
+    assert.equal(h.calls[0].body.driverTier,'commercial');
+    assert.equal(receipt.driverTier,'commercial');
+  });
+}
+test('client cannot specify or override a service tier',async()=>{
+  const h=harness();
+  await assert.rejects(h.sender.submit('session',{...input,driverTier:'consumer'}),errCode('invalid_schema'));
+  await assert.rejects(h.sender.submit('session',{...input,driverTier:'commercial'}),errCode('invalid_schema'));
+  assert.equal(h.calls.length,0);
+});
+test('even a signed consumer-tier receipt is rejected',async()=>{
+  const h=harness({request:async(url,init)=>signedResponse({path:new URL(url).pathname,key,
+    auth:{partner:PARTNER,nonce:init.headers.get('x-hd-nonce')},status:200,value:{...validReceipt(),driverTier:'consumer'}})});
+  await assert.rejects(h.sender.submit('session',input),errCode('invalid_receipt'));
 });

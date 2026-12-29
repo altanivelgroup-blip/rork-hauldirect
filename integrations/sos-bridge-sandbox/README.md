@@ -57,3 +57,23 @@ A test receipt is not real help. A received request is not acknowledged, assigne
 or dispatched until separately confirmed.
 
 See GO-LIVE-GATES.md for the explicit work remaining before activation.
+
+## Commercial-only policy (HaulDirect)
+
+HaulDirect transportation drivers are always commercial service customers.
+A passenger car being hauled is cargo; it does not determine the operating
+vehicle or the response tier. The sender derives `driverTier: commercial`
+server-side; the mobile intake may not specify or override a tier. The receiver
+independently enforces it and returns commercial-only signed receipts.
+
+Allowed operating vehicle classes are the existing Veloz SOS commercial
+classifications: `class3_5_dually_hotshot`, `box_truck`, `class7_8_semi`.
+The existing consumer classifications (car, SUV, light pickup) fail closed.
+If a lighter operating vehicle is used commercially, define a reviewed commercial
+class in the live intake contract rather than routing it as consumer.
+
+Trailer attachment, operating vehicle class and requested service are retained
+by the simulated receiver. No real vendor lookup runs in this checkpoint.
+Future commercial vendor selection must permit commercial or both-tier vendors
+only when their specific service, equipment, coverage and trailer-recovery
+capabilities actually qualify. No passenger-only vendor routing.

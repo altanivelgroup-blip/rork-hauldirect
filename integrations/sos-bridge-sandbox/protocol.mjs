@@ -9,7 +9,11 @@ export const MAX_BODY_BYTES = 8192;
 export const MAX_CLOCK_SKEW_MS = 60_000;
 export const STEPS = Object.freeze(['received','acknowledged','dispatching','assigned','driver_safe','resolved','closed']);
 export const CATEGORIES = Object.freeze(['tire','engine','tow','out_of_gas','lockout','battery','accident','other']);
-export const VEHICLES = Object.freeze(['car','suv','light_pickup','class3_5_dually_hotshot','box_truck','class7_8_semi']);
+// HaulDirect is a commercial transport platform. These are the existing
+// Veloz SOS vehicle classes explicitly classified as commercial. Do not infer
+// the service tier from cargo (e.g. a passenger car on a hotshot trailer).
+export const DRIVER_TIER = 'commercial';
+export const VEHICLES = Object.freeze(['class3_5_dually_hotshot','box_truck','class7_8_semi']);
 export const FIXTURE = 'test-roadside-nv';
 const ID = /^test-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
 const INCIDENT_ID = /^sim-[a-f0-9]{32}$/;
@@ -48,16 +52,18 @@ export function normalizeIntake(input) {
   requireCondition(input.mode === MODE, 'simulation_only', 403);
   requireTestId(input.requestId, 'request_id');
   requireCondition(CATEGORIES.includes(input.category), 'invalid_category');
-  requireCondition(VEHICLES.includes(input.vehicleClass), 'invalid_vehicle');
+  requireCondition(VEHICLES.includes(input.vehicleClass), 'commercial_vehicle_required', 422);
   requireCondition(typeof input.hasTrailer === 'boolean', 'invalid_trailer');
   requireCondition(input.locationFixture === FIXTURE, 'fixture_only', 403);
   return { mode: MODE, requestId: input.requestId, category: input.category,
     vehicleClass: input.vehicleClass, hasTrailer: input.hasTrailer, locationFixture: FIXTURE };
 }
 export function normalizeSubmission(input) {
-  exactKeys(input, ['mode','requestId','category','vehicleClass','hasTrailer','locationFixture','tenantId','driverId']);
-  const { tenantId, driverId, ...intake } = input;
-  return { ...normalizeIntake(intake), tenantId: requireTestId(tenantId, 'tenant'), driverId: requireTestId(driverId, 'driver') };
+  exactKeys(input, ['mode','requestId','category','vehicleClass','hasTrailer','locationFixture','tenantId','driverId','driverTier']);
+  const { tenantId, driverId, driverTier, ...intake } = input;
+  requireCondition(driverTier === DRIVER_TIER, 'commercial_tier_required', 403);
+  return { ...normalizeIntake(intake), tenantId: requireTestId(tenantId, 'tenant'),
+    driverId: requireTestId(driverId, 'driver'), driverTier: DRIVER_TIER };
 }
 export function normalizeStatusRequest(input) {
   exactKeys(input, ['mode','incidentId','tenantId','driverId']);
@@ -119,8 +125,8 @@ export function verifyResponse({ path, nonce, key, status, raw, headers }) {
   return decodeBody(raw);
 }
 export function validateReceipt(receipt, expectedIncidentId) {
-  exactKeys(receipt, ['mode','incidentId','state','version','history']);
-  requireCondition(receipt.mode === MODE, 'invalid_receipt', 502);
+  exactKeys(receipt, ['mode','incidentId','state','version','history','driverTier']);
+  requireCondition(receipt.mode === MODE && receipt.driverTier === DRIVER_TIER, 'invalid_receipt', 502);
   requireIncidentId(receipt.incidentId);
   if (expectedIncidentId) requireCondition(receipt.incidentId === expectedIncidentId, 'wrong_incident', 502);
   requireCondition(Number.isInteger(receipt.version) && receipt.version >= 1 &&

@@ -1,7 +1,7 @@
 // Sandbox server-to-server sender. No production host, Firebase client, or
 // credentials. The auth callbacks must resolve identity from the server, not
 // accept a client-supplied role/driver/company.
-import { BridgeError, MODE, PATHS, assertSecret, encodeBody, normalizeIntake,
+import { BridgeError, MODE, DRIVER_TIER, PATHS, assertSecret, encodeBody, normalizeIntake,
   normalizeSubmission, normalizeStatusRequest, requireCondition, requireTestId,
   signRequest, validateReceipt, verifyResponse, MAX_BODY_BYTES } from './protocol.mjs';
 
@@ -84,7 +84,7 @@ export function createSandboxSender({ origin, secret, isEnabled = () => false,
     async submit(session, intake) {
       const actor = await actorFor(session);
       requireCondition(actor.role === 'driver', 'driver_required', 403);
-      const data = normalizeSubmission({ ...normalizeIntake(intake), tenantId:actor.tenantId, driverId:actor.driverId });
+      const data = normalizeSubmission({ ...normalizeIntake(intake), tenantId:actor.tenantId, driverId:actor.driverId, driverTier:DRIVER_TIER });
       return send(PATHS.submit, data);
     },
     async statusForDriver(session, incidentId) {

@@ -48,13 +48,14 @@ test('both separately checked-out protocol implementations are byte-for-byte ide
 });
 test('full six-step lifecycle over real loopback, both driver and fleet operator mirror each receipt',async t=>{
   const r=await setup(t);let receipt=await r.sender.submit('a',fixture);
-  assert.equal(receipt.mode,'simulation');assert.equal(receipt.state,'received');
+  assert.equal(receipt.mode,'simulation');assert.equal(receipt.driverTier,'commercial');assert.equal(receipt.state,'received');
   assert.equal(receipt.version,1);
   assert.deepEqual(await r.sender.statusForDriver('a',receipt.incidentId),receipt);
   assert.deepEqual(await r.sender.statusForOperator('opA',receipt.incidentId,actors.a.driverId),receipt);
   for(const action of ['acknowledge','dispatch','assign','driver_safe','resolve','close']){
     receipt=await advance(r,receipt,action);
     assert.equal(receipt.mode,'simulation');
+    assert.equal(receipt.driverTier,'commercial');
     assert.equal(receipt.state,STEPS[receipt.version-1]);
     assert.deepEqual(await r.sender.statusForDriver('a',receipt.incidentId),receipt);
     assert.deepEqual(await r.sender.statusForOperator('opA',receipt.incidentId,actors.a.driverId),receipt);
@@ -145,4 +146,16 @@ test('oversized request rejected by HTTP boundary before receiver logic',async t
   const r=await setup(t);
   const reply=await fetch(r.http.origin+'/v1/sandbox/incidents',{method:'POST',body:'x'.repeat(9000)});
   assert.equal(reply.status,413);assert.equal(r.receiver.inspectForTest().count,0);
+});
+
+test('commercial-only contract enforced through the real sender/receiver boundary',async t=>{
+  const r=await setup(t);
+  for(const vehicleClass of ['car','suv','light_pickup']){
+    await assert.rejects(r.sender.submit('a',{...fixture,vehicleClass}),error('commercial_vehicle_required'));
+  }
+  assert.equal(r.receiver.inspectForTest().count,0);
+  const receipt=await r.sender.submit('a',fixture);
+  assert.equal(receipt.driverTier,'commercial');
+  assert.equal(r.receiver.inspectForTest().commercialCases[0].driverTier,'commercial');
+  assert.equal((await r.sender.statusForOperator('opA',receipt.incidentId,actors.a.driverId)).driverTier,'commercial');
 });

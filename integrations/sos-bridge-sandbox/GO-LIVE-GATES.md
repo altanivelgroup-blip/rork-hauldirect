@@ -70,3 +70,15 @@ GPS/PII and cannot be configured for external network access.
 
 Rollback for this checkpoint: close/revert the draft branches; neither live
 application, Firebase rules nor any deployment is changed by these additions.
+
+## Mandatory commercial routing policy
+
+All HaulDirect roadside requests are commercial, regardless of their cargo.
+The sandbox enforces commercial-only operating equipment and immutable
+server-derived commercial tier at both ends. In staging, validate the canonical
+Veloz SOS commercial intake and vendor filter: commercial or both-tier vendors
+must have verified appropriate equipment/service/coverage for the operating
+truck and attached trailer. Reject passenger-only vendors and consumer
+vehicle/tier requests. Any lighter commercial vehicle mapping requires an
+explicit reviewed commercial SOS class before activation. No actual vendor
+selection or dispatch has been enabled in these drafts.
