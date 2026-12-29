@@ -77,7 +77,7 @@ export function LoadForm({
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const [v, setV] = useState<ShipmentValues>(() => ({
     pickupDate: today, deliveryDate: today, equipment: kind === "freight" ? "hotshot" : "wedge3",
-    freightCategory: "general", commodity: lead?.cargo ?? "", ...draft?.values, shipmentKind: kind,
+    freightCategory: "general", commodity: lead?.cargo ?? "", ...(trucks.length===1?{truckId:trucks[0].id,driverId:trucks[0].driverId||OWNER_DRIVER}:{}), ...draft?.values, shipmentKind: kind,
   }));
   const [contact, setContact] = useState(() => draft?.contact ?? contactValues(lead && {
     name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false,

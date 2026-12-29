@@ -54,8 +54,9 @@ export function builderAction(data: FleetSnapshot, body: Record<string, unknown>
       unit.status=body.status; break;
     case "assign": {
       const truck=next.units.find(u=>u.id===s("truckId")&&u.kind==="truck"&&u.status!=="maintenance");
-      if (!load || !truck || s("driverId")!==OWNER_DRIVER) throw new Error("Select an available preview truck.");
-      load.truckId=truck.id;load.driverId=OWNER_DRIVER;break;
+      const driverId=s("driverId");
+      if (!load || load.status==="delivered" || !truck || (driverId!==OWNER_DRIVER&&!next.drivers.some(d=>d.id===driverId))) throw new Error("Select an available preview truck and active driver.");
+      load.truckId=truck.id;load.driverId=driverId;break;
     }
     case "advance":
       if (!load || load.status!==s("from") || missingEvidenceForAdvance(load)) throw new Error("The required pickup or delivery evidence has not been recorded.");

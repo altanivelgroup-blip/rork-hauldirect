@@ -31,6 +31,9 @@ import { RoadWorkspace } from "@/components/hd/fleet/road-workspace";
 import { FleetMessaging } from "@/components/hd/fleet/fleet-messaging";
 import type { PreviewMessages } from "@/components/hd/fleet/fleet-messaging";
 import { builderAction, builderSnapshot } from "@/lib/builder-preview";
+import { assertPreviewAction, previewDriverView, previewRoster, sampleDriver, savePreviewDriver } from "@/lib/builder-drivers";
+import { OWNER_DRIVER } from "@/lib/fleet";
+import { DriverRoster, PreviewDriverProfile } from "@/components/hd/fleet/driver-roster";
 
 const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
 const compactSelect = "h-9 rounded-[10px] text-[14px]";
@@ -60,6 +63,8 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
   const client = useQueryClient();
   const key = ["fleet", user?.uid ?? "isolated-builder-preview"];
   const [localData, setLocalData] = useState(() => preview ? builderSnapshot() : null);
+  const [previewProfiles,setPreviewProfiles]=useState(()=>preview?[sampleDriver()]:[]);
+  const [previewActor,setPreviewActor]=useState(OWNER_DRIVER);
   const query = useQuery({ queryKey: key, enabled: Boolean(user && !preview), queryFn: () => { if (!user || preview) throw new Error("Live access requires sign-in."); return operatorFetch<FleetSnapshot>(user, "/api/fleet"); }, refetchInterval: preview ? false : 10_000, retry: 1 });
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -97,7 +102,11 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
     setError("");
     setBusyId(typeof body.id === "string" ? body.id : "");
     try {
-      if (preview && localData) { apply(builderAction(localData, body)); return true; }
+      if (preview && localData) {
+        assertPreviewAction(localData,previewProfiles,previewActor,body);
+        apply(builderAction(previewRoster(localData,previewProfiles),body));
+        return true;
+      }
       if (!user) throw new Error("Sign in to continue.");
       apply(await operatorFetch<FleetSnapshot>(user, "/api/fleet", { method: "POST", body: JSON.stringify(body) }));
       return true;
@@ -110,11 +119,19 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
     }
   };
 
-  const data = preview ? localData : query.data;
+  const data = preview && localData ? previewDriverView(localData,previewProfiles,previewActor) : query.data;
+  const previewProfile=previewActor!==OWNER_DRIVER?previewProfiles.find(p=>p.id===previewActor&&p.active):undefined;
+  function switchPreviewActor(id:string) {
+    if (!preview||!localData) return;
+    previewDriverView(localData,previewProfiles,id);
+    setPreviewActor(id);setError("");setForm(null);setSignoffId("");setInvoiceLoadId("");setCardOpen(false);setLeadId("");
+    setTruckFilter("");setDriverFilter("");setDispatchFilter("active");setDispatchSearch("");setRoadSos(false);setView(id===OWNER_DRIVER?"drivers":"home");
+    window.scrollTo({top:0,behavior:"instant"});
+  }
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const owner = data?.me.role === "owner";
   const trucks = data?.units.filter((u) => u.kind === "truck") ?? [];
-  const fleet = trucks.length >= 2 || (fleetWanted && trucks.length >= 1);
+  const fleet = trucks.length >= 2 || (trucks.length >= 1 && (fleetWanted || (owner && Boolean(data?.drivers.length))));
   const single = !fleet;
   const loads = (data?.loads ?? []).filter(
     (l) => (!fleet || !truckFilter || l.truckId === truckFilter) && (!fleet || !driverFilter || l.driverId === driverFilter),
@@ -217,7 +234,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
         </div>
       </header>
 
-      {preview && <div role="status" className="mt-4 rounded-lg border border-hd-gold/30 bg-hd-gold/10 p-3 text-sm font-semibold text-hd-gold-hi">{w("BUILDER PREVIEW · Test data only. No Firebase access, emails, or live dispatch. Changes reset when you leave.", "VISTA DE CONSTRUCCIÓN · Solo datos de prueba. Sin acceso a Firebase, correo ni despacho real.")}</div>}
+      {preview && <div className="mt-4 space-y-2 rounded-lg border border-hd-gold/30 bg-hd-gold/10 p-3 text-sm font-semibold text-hd-gold-hi"><p role="status">{w("BUILDER PREVIEW · Test data only. No Firebase access, emails, or live dispatch. Changes reset when you leave.", "VISTA DE CONSTRUCCIÓN · Solo datos de prueba. Sin acceso a Firebase, correo ni despacho real.")}</p><div className="flex flex-wrap items-center justify-between gap-2 border-t border-hd-gold/20 pt-2"><span>{owner?w("Operator preview","Vista de operador"):w("Driver preview: ","Vista de conductor: ")+previewProfile?.name}</span>{owner?<button type="button" className={small} onClick={()=>navigateView("drivers")}>{w("Drivers & test sign-in","Conductores y acceso de prueba")}</button>:<button type="button" className={small} onClick={()=>switchPreviewActor(OWNER_DRIVER)}>{w("Return to operator","Volver a operador")}</button>}</div></div>}
       {!data ? (
         <div className="grid min-h-[50vh] place-items-center text-center">
           {query.isError ? (
@@ -236,14 +253,15 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
           <WorkspaceNav view={view} onView={navigateView} onNew={startNew} owner={owner} lang={lang} requests={data.leads.length} />
           <div className="min-w-0">
           {error && view !== "dispatch" && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 p-3 text-sm">{error}</p>}
-          {!draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
+          {owner && !draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
           {view === "home" && <WorkspaceHome review={preview} data={data} lang={lang} onView={navigateView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
-          {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={navigateView} />}
+          {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={owner?draft:null} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={navigateView} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
-          {view === "messages" && <section className="mt-5"><h1 className="text-3xl font-black">{w("Messages","Mensajes")}</h1><FleetMessaging data={data} user={user} preview={preview} lang={lang} previewMessages={previewMessages} onPreviewMessages={setPreviewMessages}/>{owner&&<WorkspaceMessages review={preview} data={data} lang={lang}>{leads}</WorkspaceMessages>}</section>}
+          {view === "messages" && <section className="mt-5"><h1 className="text-3xl font-black">{w("Messages","Mensajes")}</h1><FleetMessaging key={data.me.driverId} data={data} user={user} preview={preview} lang={lang} previewMessages={previewMessages} onPreviewMessages={setPreviewMessages}/>{owner&&<WorkspaceMessages review={preview} data={data} lang={lang}>{leads}</WorkspaceMessages>}</section>}
           {view === "road" && <RoadWorkspace sosOpen={roadSos} onSosOpen={setRoadSos} data={data} lang={lang} review={preview} onNew={startNew} onDispatch={()=>navigateView("dispatch")}/>}
           {view === "more" && <WorkspaceMore onSos={roadside} data={data} lang={lang} onView={navigateView} onCard={()=>setCardOpen(true)}/>}
-          {view === "profile" && <WorkspaceProfile review={preview} data={data} lang={lang} email={user?.email || ""} onCard={() => setCardOpen(true)} />}
+          {view === "drivers" && owner && <DriverRoster data={data} review={preview} profiles={previewProfiles} lang={lang} onSave={(details,id)=>{if(preview&&owner)setPreviewProfiles(savePreviewDriver(previewProfiles,details,id));}} onActive={(id,active)=>{if(preview&&owner)setPreviewProfiles(old=>old.map(p=>p.id===id?{...p,active}:p));}} onEnter={switchPreviewActor}/>}
+          {view === "profile" && (previewProfile ? <PreviewDriverProfile profile={previewProfile} lang={lang} onAvailable={available=>setPreviewProfiles(old=>old.map(p=>p.id===previewActor?{...p,available}:p))}/> : <WorkspaceProfile review={preview} data={data} lang={lang} email={user?.email || ""} onCard={() => setCardOpen(true)} />)}
           {view === "dispatch" && <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -304,7 +322,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
                     <button type="button" className={small} onClick={addTruck}><Plus className="size-4" />{t("addTruck")}</button>
                     {trucks.length > 0 && <button type="button" className={small} onClick={() => setForm("trailer")}><Plus className="size-4" />{t("trailer")}</button>}
                   </div>
-                  {fleet && trucks.length < 2 && <button type="button" onClick={() => {setFleetWanted(false); setTruckFilter(""); setDriverFilter("");}} className="mt-3 text-xs font-semibold text-hd-gold-hi underline">{t("backToRig")}</button>}
+                  {fleet && trucks.length < 2 && !data.drivers.length && <button type="button" onClick={() => {setFleetWanted(false); setTruckFilter(""); setDriverFilter("");}} className="mt-3 text-xs font-semibold text-hd-gold-hi underline">{t("backToRig")}</button>}
                 </Card>
               )}
               {owner && data.kpis && <Card className="rounded-xl p-4">

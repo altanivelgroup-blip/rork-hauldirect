@@ -15,7 +15,7 @@ export function BuilderPreviewEntry({ config }: { config: PublicConfig }) {
   return <OperatorBackdrop><NotConnected config={config} previewAction={
     <div className="mt-6 space-y-3">
       <GoldButton type="button" onClick={()=>setEntered(true)}>Quick Sign In — Builder Preview</GoldButton>
-      <p className="text-sm text-[#C7CCD3]">No email or password. Explore the operator dashboard and create test shipments in this session only. No real account, database, payments or messaging is connected.</p>
+      <p className="text-sm text-[#C7CCD3]">No email or password. Explore the operator dashboard, test driver profiles, assignments and messages in this session only. No real account, database, payments or messaging is connected.</p>
     </div>
   }/></OperatorBackdrop>;
 }

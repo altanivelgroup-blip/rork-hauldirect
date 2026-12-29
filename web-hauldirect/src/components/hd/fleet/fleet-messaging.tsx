@@ -11,6 +11,7 @@ import type { FleetConversation, FleetMessage } from "@/lib/fleet-messaging";
 import { MESSAGE_MAX_LENGTH, normalizeMessage } from "@/lib/fleet-messaging";
 import type { Lang } from "@/lib/fleet-i18n";
 import { workspaceLabel } from "@/lib/transport-workspace";
+import { previewMessage } from "@/lib/builder-drivers";
 export type PreviewMessages=Record<string,FleetMessage[]>;
 
 export function FleetMessaging({data,lang,user,preview,previewMessages,onPreviewMessages,loadId:requestedLoad}:{data:FleetSnapshot;lang:Lang;user?:User;preview?:boolean;previewMessages:PreviewMessages;onPreviewMessages:(update:(old:PreviewMessages)=>PreviewMessages)=>void;loadId?:string}) {
@@ -37,7 +38,7 @@ export function FleetMessaging({data,lang,user,preview,previewMessages,onPreview
     setPending({id:messageId,text,thread:threadKey});setSending(true);setError("");
     try {
       if(preview) {
-        const message:FleetMessage={id:messageId,text,sender:"owner",senderName:notes?w("Owner notes","Notas del propietario"):w("Dispatch (test)","Despacho (prueba)"),createdAt:new Date().toISOString()};
+        const message=previewMessage(data,currentId,messageId,text);
         onPreviewMessages(old=>({...old,[threadKey]:[...(old[threadKey]||[]),message]}));
       } else {
         if(!user)throw new Error("Sign in to send messages.");
@@ -61,9 +62,9 @@ export function FleetMessaging({data,lang,user,preview,previewMessages,onPreview
         {messages.length===0&&!query.isError&&(preview||!query.isPending)&&<p className="m-auto text-sm text-[#C7CCD3]">{w("No messages yet.","Sin mensajes todavía.")}</p>}
         {messages.map(m=><div key={m.id} className={`max-w-[90%] rounded-xl p-3 text-sm sm:max-w-[75%] ${m.sender===data.me.role?"self-end bg-hd-gold/15 border border-hd-gold/30":"self-start bg-[#1C2532]"}`}><div className="mb-1 flex flex-wrap gap-x-2 text-xs text-[#C7CCD3]"><span className="font-semibold">{m.senderName}</span><time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleTimeString(lang==="es"?"es-US":"en-US",{hour:"numeric",minute:"2-digit"})}</time></div><p className="whitespace-pre-wrap break-words">{m.text}</p></div>)}
       </div>
-      <form className="space-y-2" onSubmit={e=>{e.preventDefault();void send();}}><label htmlFor="message-text" className="sr-only">{w("Write message","Escribir mensaje")}</label><textarea id="message-text" rows={2} className="min-h-16 w-full rounded-xl border border-hd-gold/30 bg-[#141A24] p-3 text-base" value={draft} maxLength={MESSAGE_MAX_LENGTH} disabled={!driverId||sending} onChange={e=>setDraft(e.target.value)} placeholder={notes?w("Add a private dispatch note…","Añadir nota privada…"):w("Message your assigned driver…","Mensaje a tu conductor…")}/><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-[#C7CCD3]">{draft.length}/{MESSAGE_MAX_LENGTH} · {w("Recent 100 messages","Últimos 100 mensajes")}</span><GoldButton className="h-12 w-auto rounded-lg px-5 text-sm" type="submit" disabled={!draft.trim()||!driverId||(!preview&&(query.isError||query.isPending||query.data?.driverId!==driverId))} loading={sending}><Send className="size-4"/>{notes?w("Save note","Guardar nota"):w("Send message","Enviar mensaje")}</GoldButton></div></form>
+      <form className="space-y-2" onSubmit={e=>{e.preventDefault();void send();}}><label htmlFor="message-text" className="sr-only">{w("Write message","Escribir mensaje")}</label><textarea id="message-text" rows={2} className="min-h-16 w-full rounded-xl border border-hd-gold/30 bg-[#141A24] p-3 text-base" value={draft} maxLength={MESSAGE_MAX_LENGTH} disabled={!driverId||sending} onChange={e=>setDraft(e.target.value)} placeholder={notes?w("Add a private dispatch note…","Añadir nota privada…"):data.me.role==="driver"?w("Message dispatch…","Mensaje a despacho…"):w("Message your assigned driver…","Mensaje a tu conductor…")}/><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-[#C7CCD3]">{draft.length}/{MESSAGE_MAX_LENGTH} · {w("Recent 100 messages","Últimos 100 mensajes")}</span><GoldButton className="h-12 w-auto rounded-lg px-5 text-sm" type="submit" disabled={!draft.trim()||!driverId||(!preview&&(query.isError||query.isPending||query.data?.driverId!==driverId))} loading={sending}><Send className="size-4"/>{notes?w("Save note","Guardar nota"):w("Send message","Enviar mensaje")}</GoldButton></div></form>
       {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
-      <p className="text-xs text-[#C7CCD3]">{w("Customer QR requests are separate below. Customer chat, SMS and push notifications are not connected here.","Las solicitudes QR están abajo. Chat de clientes, SMS y notificaciones no están conectados aquí.")}</p>
+      <p className="text-xs text-[#C7CCD3]">{w(data.me.role==="driver"?"SMS and push notifications are not connected here.":"Customer QR requests are separate below. Customer chat, SMS and push notifications are not connected here.","Las solicitudes QR están abajo. Chat de clientes, SMS y notificaciones no están conectados aquí.")}</p>
     </>}
   </Card>;
 }
