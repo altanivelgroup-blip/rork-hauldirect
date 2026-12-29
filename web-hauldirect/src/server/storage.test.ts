@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { getFile, putFile, deletePrefix } from "./store";
+import { getFile, putFile, deletePrefix, putFileIfAbsent } from "./store";
 
 const { getAccount, token } = vi.hoisted(() => ({
   getAccount: vi.fn(),
@@ -72,5 +72,24 @@ describe("HaulDirect private Firebase Storage transport", () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 429 })).mockResolvedValueOnce(new Response(null, { status: 403 }));
     await expect(putFile(key, new ArrayBuffer(0), "image/png")).rejects.toThrow("(429)");
     await expect(deletePrefix([key])).rejects.toThrow("(403)");
+  });
+});
+
+describe("Phase 4 immutable storage", () => {
+  it("uses a create-only generation precondition in HaulDirect private bucket", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", {status:200}));
+    await putFileIfAbsent("fleet/test-load/pickup/test-photo.jpg",new ArrayBuffer(2),"image/jpeg");
+    const u=new URL(String(fetchMock.mock.calls[0]![0]));
+    expect(u.searchParams.get("ifGenerationMatch")).toBe("0");
+    expect(u.searchParams.get("name")).toBe("fleet/test-load/pickup/test-photo.jpg");
+  });
+  it("rejects arbitrary key before any network", async () => {
+    await expect(putFileIfAbsent("vendors/secret",new ArrayBuffer(2),"image/jpeg")).rejects.toThrow("Invalid pilot evidence key");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("never overwrites on an object collision", async () => {
+    fetchMock.mockResolvedValue(new Response(null, {status:412}));
+    await expect(putFileIfAbsent("fleet/test-load/pickup/test-photo.jpg",new ArrayBuffer(2),"image/jpeg")).rejects.toThrow("(412)");
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });

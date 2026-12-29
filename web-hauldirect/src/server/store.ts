@@ -356,3 +356,17 @@ export async function fsListLatestThreadMessages(account: Account, threadId: str
   const rows=await response.json() as Array<{document?:{name:string;fields?:Record<string,unknown>;updateTime?:string}}>;
   return rows.filter(row=>row.document).map(row=>decodeDoc(row.document!));
 }
+
+// Phase 4 private pilot evidence: refuse replacement even on a UUID collision.
+// A generation precondition protects the immutable file independently of the
+// transactional shipment metadata. No public download URL is generated.
+export async function putFileIfAbsent(key: string, bytes: ArrayBuffer, contentType: string): Promise<void> {
+  if (!/^fleet\/[A-Za-z0-9_-]{1,128}\/(pickup|delivery)\/[A-Za-z0-9_-]+\.(jpg|png)$/.test(key)) throw new Error("Invalid pilot evidence key");
+  const headers = await storageHeaders();
+  headers.set("content-type", contentType);
+  const params = new URLSearchParams({ uploadType: "media", name: key, ifGenerationMatch: "0" });
+  const response = await fetch(`${uploadRoot}?${params}`, {
+    method: "POST", headers, body: bytes, redirect: "error",
+  });
+  if (!response.ok) storageError(response);
+}
