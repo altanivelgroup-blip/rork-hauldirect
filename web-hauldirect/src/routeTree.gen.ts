@@ -30,6 +30,7 @@ import { Route as DriverTransportsRouteImport } from './routes/driver/transports
 import { Route as InvoiceInvoiceIdRouteImport } from './routes/invoice.$invoiceId'
 import { Route as OperatorIndexRouteImport } from './routes/operator/index'
 import { Route as OperatorDriversRouteImport } from './routes/operator/drivers'
+import { Route as OperatorPhase5RouteImport } from './routes/operator/phase5'
 import { Route as OperatorScheduleRouteImport } from './routes/operator/schedule'
 import { Route as OperatorSignInRouteImport } from './routes/operator/sign-in'
 import { Route as TrackTokenRouteImport } from './routes/track/$token'
@@ -38,6 +39,7 @@ import { Route as ApiDriverInspectionRouteImport } from './routes/api/driver/ins
 import { Route as ApiDriverMeRouteImport } from './routes/api/driver/me'
 import { Route as ApiDriverPhase3RouteImport } from './routes/api/driver/phase3'
 import { Route as ApiDriverPhase4RouteImport } from './routes/api/driver/phase4'
+import { Route as ApiDriverPhase5RouteImport } from './routes/api/driver/phase5'
 import { Route as ApiFleetIndexRouteImport } from './routes/api/fleet/index'
 import { Route as ApiFleetAppearanceRouteImport } from './routes/api/fleet/appearance'
 import { Route as ApiFleetCardRouteImport } from './routes/api/fleet/card'
@@ -162,6 +164,11 @@ const OperatorDriversRoute = OperatorDriversRouteImport.update({
   path: '/operator/drivers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OperatorPhase5Route = OperatorPhase5RouteImport.update({
+  id: '/operator/phase5',
+  path: '/operator/phase5',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OperatorScheduleRoute = OperatorScheduleRouteImport.update({
   id: '/operator/schedule',
   path: '/operator/schedule',
@@ -200,6 +207,11 @@ const ApiDriverPhase3Route = ApiDriverPhase3RouteImport.update({
 const ApiDriverPhase4Route = ApiDriverPhase4RouteImport.update({
   id: '/api/driver/phase4',
   path: '/api/driver/phase4',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDriverPhase5Route = ApiDriverPhase5RouteImport.update({
+  id: '/api/driver/phase5',
+  path: '/api/driver/phase5',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFleetIndexRoute = ApiFleetIndexRouteImport.update({
@@ -313,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/driver/transports': typeof DriverTransportsRoute
   '/invoice/$invoiceId': typeof InvoiceInvoiceIdRoute
   '/operator/drivers': typeof OperatorDriversRoute
+  '/operator/phase5': typeof OperatorPhase5Route
   '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
   '/track/$token': typeof TrackTokenRoute
@@ -323,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/api/driver/me': typeof ApiDriverMeRoute
   '/api/driver/phase3': typeof ApiDriverPhase3Route
   '/api/driver/phase4': typeof ApiDriverPhase4Route
+  '/api/driver/phase5': typeof ApiDriverPhase5Route
   '/api/fleet/appearance': typeof ApiFleetAppearanceRoute
   '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
@@ -362,6 +376,7 @@ export interface FileRoutesByTo {
   '/driver/transports': typeof DriverTransportsRoute
   '/invoice/$invoiceId': typeof InvoiceInvoiceIdRoute
   '/operator/drivers': typeof OperatorDriversRoute
+  '/operator/phase5': typeof OperatorPhase5Route
   '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
   '/track/$token': typeof TrackTokenRoute
@@ -372,6 +387,7 @@ export interface FileRoutesByTo {
   '/api/driver/me': typeof ApiDriverMeRoute
   '/api/driver/phase3': typeof ApiDriverPhase3Route
   '/api/driver/phase4': typeof ApiDriverPhase4Route
+  '/api/driver/phase5': typeof ApiDriverPhase5Route
   '/api/fleet/appearance': typeof ApiFleetAppearanceRoute
   '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
@@ -412,6 +428,7 @@ export interface FileRoutesById {
   '/driver/transports': typeof DriverTransportsRoute
   '/invoice/$invoiceId': typeof InvoiceInvoiceIdRoute
   '/operator/drivers': typeof OperatorDriversRoute
+  '/operator/phase5': typeof OperatorPhase5Route
   '/operator/schedule': typeof OperatorScheduleRoute
   '/operator/sign-in': typeof OperatorSignInRoute
   '/track/$token': typeof TrackTokenRoute
@@ -422,6 +439,7 @@ export interface FileRoutesById {
   '/api/driver/me': typeof ApiDriverMeRoute
   '/api/driver/phase3': typeof ApiDriverPhase3Route
   '/api/driver/phase4': typeof ApiDriverPhase4Route
+  '/api/driver/phase5': typeof ApiDriverPhase5Route
   '/api/fleet/appearance': typeof ApiFleetAppearanceRoute
   '/api/fleet/card': typeof ApiFleetCardRoute
   '/api/fleet/file': typeof ApiFleetFileRoute
@@ -463,6 +481,7 @@ export interface FileRouteTypes {
     | '/driver/transports'
     | '/invoice/$invoiceId'
     | '/operator/drivers'
+    | '/operator/phase5'
     | '/operator/schedule'
     | '/operator/sign-in'
     | '/track/$token'
@@ -473,6 +492,7 @@ export interface FileRouteTypes {
     | '/api/driver/me'
     | '/api/driver/phase3'
     | '/api/driver/phase4'
+    | '/api/driver/phase5'
     | '/api/fleet/appearance'
     | '/api/fleet/card'
     | '/api/fleet/file'
@@ -512,6 +532,7 @@ export interface FileRouteTypes {
     | '/driver/transports'
     | '/invoice/$invoiceId'
     | '/operator/drivers'
+    | '/operator/phase5'
     | '/operator/schedule'
     | '/operator/sign-in'
     | '/track/$token'
@@ -522,6 +543,7 @@ export interface FileRouteTypes {
     | '/api/driver/me'
     | '/api/driver/phase3'
     | '/api/driver/phase4'
+    | '/api/driver/phase5'
     | '/api/fleet/appearance'
     | '/api/fleet/card'
     | '/api/fleet/file'
@@ -561,6 +583,7 @@ export interface FileRouteTypes {
     | '/driver/transports'
     | '/invoice/$invoiceId'
     | '/operator/drivers'
+    | '/operator/phase5'
     | '/operator/schedule'
     | '/operator/sign-in'
     | '/track/$token'
@@ -571,6 +594,7 @@ export interface FileRouteTypes {
     | '/api/driver/me'
     | '/api/driver/phase3'
     | '/api/driver/phase4'
+    | '/api/driver/phase5'
     | '/api/fleet/appearance'
     | '/api/fleet/card'
     | '/api/fleet/file'
@@ -611,6 +635,7 @@ export interface RootRouteChildren {
   DriverTransportsRoute: typeof DriverTransportsRoute
   InvoiceInvoiceIdRoute: typeof InvoiceInvoiceIdRoute
   OperatorDriversRoute: typeof OperatorDriversRoute
+  OperatorPhase5Route: typeof OperatorPhase5Route
   OperatorScheduleRoute: typeof OperatorScheduleRoute
   OperatorSignInRoute: typeof OperatorSignInRoute
   TrackTokenRoute: typeof TrackTokenRoute
@@ -621,6 +646,7 @@ export interface RootRouteChildren {
   ApiDriverMeRoute: typeof ApiDriverMeRoute
   ApiDriverPhase3Route: typeof ApiDriverPhase3Route
   ApiDriverPhase4Route: typeof ApiDriverPhase4Route
+  ApiDriverPhase5Route: typeof ApiDriverPhase5Route
   ApiFleetAppearanceRoute: typeof ApiFleetAppearanceRoute
   ApiFleetCardRoute: typeof ApiFleetCardRoute
   ApiFleetFileRoute: typeof ApiFleetFileRoute
@@ -790,6 +816,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OperatorDriversRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/operator/phase5': {
+      id: '/operator/phase5'
+      path: '/operator/phase5'
+      fullPath: '/operator/phase5'
+      preLoaderRoute: typeof OperatorPhase5RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/operator/schedule': {
       id: '/operator/schedule'
       path: '/operator/schedule'
@@ -844,6 +877,13 @@ declare module '@tanstack/react-router' {
       path: '/api/driver/phase4'
       fullPath: '/api/driver/phase4'
       preLoaderRoute: typeof ApiDriverPhase4RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/driver/phase5': {
+      id: '/api/driver/phase5'
+      path: '/api/driver/phase5'
+      fullPath: '/api/driver/phase5'
+      preLoaderRoute: typeof ApiDriverPhase5RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/fleet/': {
@@ -995,6 +1035,7 @@ const rootRouteChildren: RootRouteChildren = {
   DriverTransportsRoute: DriverTransportsRoute,
   InvoiceInvoiceIdRoute: InvoiceInvoiceIdRoute,
   OperatorDriversRoute: OperatorDriversRoute,
+  OperatorPhase5Route: OperatorPhase5Route,
   OperatorScheduleRoute: OperatorScheduleRoute,
   OperatorSignInRoute: OperatorSignInRoute,
   TrackTokenRoute: TrackTokenRoute,
@@ -1005,6 +1046,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDriverMeRoute: ApiDriverMeRoute,
   ApiDriverPhase3Route: ApiDriverPhase3Route,
   ApiDriverPhase4Route: ApiDriverPhase4Route,
+  ApiDriverPhase5Route: ApiDriverPhase5Route,
   ApiFleetAppearanceRoute: ApiFleetAppearanceRoute,
   ApiFleetCardRoute: ApiFleetCardRoute,
   ApiFleetFileRoute: ApiFleetFileRoute,
