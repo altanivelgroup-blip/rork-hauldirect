@@ -1,0 +1,10 @@
+{
+  "functions": [
+    {
+      "source": "firebase-driver-api",
+      "codebase": "hauldirect-driver-pilot",
+      "runtime": "nodejs22",
+      "ignore": ["node_modules", ".git", "firebase-debug.log", "firebase-debug.*.log", "*.local", "test"]
+    }
+  ]
+}
