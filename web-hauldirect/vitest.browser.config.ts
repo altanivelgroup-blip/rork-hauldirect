@@ -13,7 +13,7 @@ export default defineConfig({
       enabled: true,
       screenshotFailures: false,
       headless: true,
-      provider: playwright(),
+      provider: playwright(process.env.HD_BROWSER_EXECUTABLE ? {launchOptions:{executablePath:process.env.HD_BROWSER_EXECUTABLE,args:["--no-sandbox"]}} : {}),
       instances: [{ browser: "chromium" }],
     },
   },

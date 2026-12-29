@@ -73,8 +73,8 @@ function state(doc:FsDoc|null):State{
 }
 const base=(a:Actor)=>({ok:true as const,version:1 as const,mode:"phase5_comms_pilot" as const,projectId:FIREBASE_PROJECT_ID,role:a.role});
 function thread(a:Actor,item:Phase5Assignment,s:State,now:number):Phase5Thread{
-  const status=!liveStage(item)?"locked":!s.fix?"off":now-s.fix.receivedAt>=PHASE5_GPS_TTL_MS?"stale":"live";
-  return {...base(a),assignment:item,messages:s.messages,gps:{state:status,fix:status==="live"?s.fix:null,lease:status==="live"&&a.role==="driver"?s.lease:null}};
+  const status=!liveStage(item)?"locked":!s.fix?"off":(now<s.fix.receivedAt||now-s.fix.receivedAt>=PHASE5_GPS_TTL_MS)?"stale":"live";
+  return {...base(a),observedAt:now,assignment:item,messages:s.messages,gps:{state:status,fix:status==="live"?s.fix:null,lease:status==="live"&&a.role==="driver"?s.lease:null}};
 }
 async function input(request:Request){
   if(!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return fail(422,"invalid_request");
