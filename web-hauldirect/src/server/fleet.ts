@@ -4,7 +4,7 @@ import type { DriverProfile } from "@/lib/haul";
 import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
 import { INVOICES, LEADS, autoSend, contactFields, deleteTestBilling, ensureInvoice, markPaid, readProfile, saveProfile, sendInvoice, sending, setLeadStatus, toInvoice, toLead } from "@/server/billing";
-import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, missingEvidenceForAdvance } from "@/lib/evidence";
+import { evidenceImageMatches, evidenceInputIssue, evidenceWriteIssue, missingEvidenceForAdvance } from "@/lib/evidence";
 import { signoffs, toLoad } from "@/server/fleet-load";
 import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
 import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
@@ -367,20 +367,12 @@ export async function saveFleetFile(
   input: { id: string; phase: Phase; kind: "photo" | "signature"; signerName: string; file: File },
 ) {
   const { id, phase, kind, file } = input;
-  if (file.size > 4_500_000) throw new DispatchError("That photo is too large.", "too_large", 413);
-  if (file.type !== (kind === "signature" ? "image/png" : "image/jpeg")) invalid("Unsupported image type.");
-  if (kind === "signature" && input.signerName.trim().length < 2) invalid("Enter the signer's name.");
+  const invalidInput = evidenceInputIssue(input);
+  if (invalidInput) throw new DispatchError(invalidInput.message, invalidInput.code, invalidInput.status);
   const guard = (doc: FsDoc) => {
-    const all = signoffs(doc);
-    const signoff = all[phase];
-    if (signoff.signedAt && !(kind === "photo" && canAddEvidencePhoto(signoff))) throw new DispatchError("That sign-off is already signed.", "locked");
-    const status = toLoad(doc).status;
-    if (phase === "delivery" && deliveryEvidenceLocked(status)) {
-      invalid("Delivery sign-off opens once the load is in transit.");
-    }
-    if (kind === "photo" && signoff.photos.length >= MAX_PHASE_PHOTOS) invalid("12 photos is the limit.");
-    if (kind === "signature" && !signoff.photos.length) throw new DispatchError("Save at least one photo before signing.", "evidence_required", 422);
-    return all;
+    const issue = evidenceWriteIssue(toLoad(doc), phase, kind);
+    if (issue) throw new DispatchError(issue.message, issue.code, issue.status);
+    return signoffs(doc);
   };
   const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
   if (!doc || (user.role === "driver" && str(doc, "driverId") !== user.driver.id)) {
@@ -389,13 +381,15 @@ export async function saveFleetFile(
   guard(doc);
   const fileId = crypto.randomUUID();
   const key = `fleet/${id}/${phase}/${fileId}.${kind === "signature" ? "png" : "jpg"}`;
-  await putFile(key, await file.arrayBuffer(), file.type);
+  const bytes = await file.arrayBuffer();
+  if (!evidenceImageMatches(bytes, kind)) invalid("Image contents do not match the evidence type.");
+  await putFile(key, bytes, file.type);
   const at = new Date().toISOString();
   await editLoad(account, user, id, (fresh) => {
     const all = guard(fresh);
     all[phase] =
       kind === "signature"
-        ? { ...all[phase], signerName: input.signerName.trim().slice(0, 80), signedAt: at, signatureKey: key }
+        ? { ...all[phase], signerName: input.signerName.trim().slice(0, 80), signedAt: at, signatureKey: key, signedBy: user.email }
         : { ...all[phase], photos: [...all[phase].photos, { id: fileId, key, by: user.email, at }] };
     return { signoffsJson: JSON.stringify(all) };
   });

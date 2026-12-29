@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { User } from "firebase/auth";
 import { AlertTriangle, ArrowRight, CalendarDays, CircleCheck, ClipboardList, LayoutGrid, List, Loader2, LogOut, PackageCheck, Plus, QrCode, ReceiptText, Search, ShieldAlert, Truck } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { WorkspaceNav, WorkspaceHome, WorkspaceTransports, WorkspaceDirectory, WorkspaceProfile, WorkspaceMessages, WorkspaceMore, workspaceLabel } from "@/components/hd/fleet/workspace";
 import type { WorkspaceView } from "@/components/hd/fleet/workspace";
 import { loadDraft, writeDraft, vehicleLabel } from "@/lib/transport-workspace";
@@ -32,6 +32,9 @@ import { FleetMessaging } from "@/components/hd/fleet/fleet-messaging";
 import type { PreviewMessages } from "@/components/hd/fleet/fleet-messaging";
 import { builderAction, builderSnapshot } from "@/lib/builder-preview";
 import { assertPreviewAction, previewDriverView, previewRoster, sampleDriver, savePreviewDriver } from "@/lib/builder-drivers";
+import { BuilderEvidence } from "@/lib/builder-evidence";
+import type { EvidenceInput } from "@/lib/evidence";
+import { DriverHome } from "@/components/hd/fleet/driver-home";
 import { OWNER_DRIVER } from "@/lib/fleet";
 import { DriverRoster, PreviewDriverProfile } from "@/components/hd/fleet/driver-roster";
 
@@ -65,6 +68,25 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
   const [localData, setLocalData] = useState(() => preview ? builderSnapshot() : null);
   const [previewProfiles,setPreviewProfiles]=useState(()=>preview?[sampleDriver()]:[]);
   const [previewActor,setPreviewActor]=useState(OWNER_DRIVER);
+  const [evidenceStore] = useState(() => new BuilderEvidence());
+  const previewState = useRef({data: localData, profiles: previewProfiles, actor: previewActor});
+  previewState.current = {data: localData, profiles: previewProfiles, actor: previewActor};
+  const readPreviewEvidence = useCallback((id: string, fileKey: string) => {
+    const {data, profiles, actor} = previewState.current;
+    if (!preview || !data || actor !== previewActor) throw new Error("Test evidence unavailable.");
+    return evidenceStore.read(data, profiles, actor, id, fileKey);
+  }, [preview, previewActor, evidenceStore]);
+  const uploadPreviewEvidence = useCallback(async (input: EvidenceInput) => {
+    if (!preview) throw new Error("Not a builder preview.");
+    await evidenceStore.save(() => {
+      const state = previewState.current;
+      if (!state.data) throw new Error("No test workspace.");
+      return {...state, data: state.data};
+    }, previewActor, input, next => {
+      previewState.current.data = next;
+      setLocalData(next);
+    });
+  }, [preview, previewActor, evidenceStore]);
   const query = useQuery({ queryKey: key, enabled: Boolean(user && !preview), queryFn: () => { if (!user || preview) throw new Error("Live access requires sign-in."); return operatorFetch<FleetSnapshot>(user, "/api/fleet"); }, refetchInterval: preview ? false : 10_000, retry: 1 });
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -94,7 +116,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
   };
 
   const apply = (next: FleetSnapshot) => {
-    if (preview) { setLocalData(next); return; }
+    if (preview) { previewState.current.data = next; setLocalData(next); return; }
     void client.cancelQueries({ queryKey: key });
     client.setQueryData(key, next);
   };
@@ -102,9 +124,10 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
     setError("");
     setBusyId(typeof body.id === "string" ? body.id : "");
     try {
-      if (preview && localData) {
-        assertPreviewAction(localData,previewProfiles,previewActor,body);
-        apply(builderAction(previewRoster(localData,previewProfiles),body));
+      const current = previewState.current;
+      if (preview && current.data) {
+        assertPreviewAction(current.data,current.profiles,current.actor,body);
+        apply(builderAction(previewRoster(current.data,current.profiles),body));
         return true;
       }
       if (!user) throw new Error("Sign in to continue.");
@@ -124,6 +147,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
   function switchPreviewActor(id:string) {
     if (!preview||!localData) return;
     previewDriverView(localData,previewProfiles,id);
+    previewState.current.actor=id;
     setPreviewActor(id);setError("");setForm(null);setSignoffId("");setInvoiceLoadId("");setCardOpen(false);setLeadId("");
     setTruckFilter("");setDriverFilter("");setDispatchFilter("active");setDispatchSearch("");setRoadSos(false);setView(id===OWNER_DRIVER?"drivers":"home");
     window.scrollTo({top:0,behavior:"instant"});
@@ -254,7 +278,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
           <div className="min-w-0">
           {error && view !== "dispatch" && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 p-3 text-sm">{error}</p>}
           {owner && !draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
-          {view === "home" && <WorkspaceHome review={preview} data={data} lang={lang} onView={navigateView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
+          {view === "home" && (owner ? <WorkspaceHome review={preview} data={data} lang={lang} onView={navigateView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} /> : <DriverHome data={data} lang={lang} onView={navigateView} onEvidence={openEvidence} onAdvance={act} busyId={busyId} />)}
           {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={owner?draft:null} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={navigateView} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "messages" && <section className="mt-5"><h1 className="text-3xl font-black">{w("Messages","Mensajes")}</h1><FleetMessaging key={data.me.driverId} data={data} user={user} preview={preview} lang={lang} previewMessages={previewMessages} onPreviewMessages={setPreviewMessages}/>{owner&&<WorkspaceMessages review={preview} data={data} lang={lang}>{leads}</WorkspaceMessages>}</section>}
@@ -366,7 +390,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
                   {signing.transportNotes && <p className="mt-3 whitespace-pre-wrap text-[#C7CCD3]">{signing.transportNotes}</p>}
                 </Card>}
                 <EvidenceActions load={signing} lang={lang} selectedPhase={signoffPhase} onOpen={openEvidence} />
-                {user && !preview ? <SignoffSection key={`${signing.id}-${signoffPhase}`} user={user} load={signing} phase={signoffPhase} t={t} lang={lang} onSnapshot={apply} /> : <p className="text-sm text-[#C7CCD3]">Live photo uploads and signatures require a connected operator account. No evidence is simulated.</p>}
+                {(user || preview) && <SignoffSection key={`${data.me.driverId}-${signing.id}-${signoffPhase}`} user={user} previewEvidence={preview ? {upload:uploadPreviewEvidence,read:readPreviewEvidence} : undefined} load={signing} phase={signoffPhase} t={t} lang={lang} onSnapshot={apply} />}
                 {error && <p role="alert" className="text-sm font-semibold text-[#E5484D]">{error}</p>}
                 {requiredEvidenceForAdvance(signing.status) === signoffPhase && <GoldButton type="button" disabled={!phaseComplete(signing[signoffPhase]) || busyId === signing.id} loading={busyId === signing.id} onClick={async () => {
                   if (await act({ action: "advance", id: signing.id, from: signing.status })) setSignoffId("");

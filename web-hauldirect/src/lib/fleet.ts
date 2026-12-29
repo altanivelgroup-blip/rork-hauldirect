@@ -12,7 +12,7 @@ export const OWNER_DRIVER = "owner";
 
 export type Phase = "pickup" | "delivery";
 export type SignoffPhoto = { id: string; key: string; by: string; at: string };
-export type Signoff = { photos: SignoffPhoto[]; signerName: string; signedAt: string; signatureKey: string };
+export type Signoff = { photos: SignoffPhoto[]; signerName: string; signedAt: string; signatureKey: string; signedBy?: string };
 
 export type FleetUnit = {
   id: string;

@@ -30,7 +30,7 @@ vi.mock("@/server/billing", async importOriginal => ({
   autoSend: mock.autoSend,
 }));
 
-import { fleetAction, saveFleetFile } from "@/server/fleet";
+import { fleetAction, saveFleetFile, fleetFileKey } from "@/server/fleet";
 import { signoffs } from "@/server/fleet-load";
 const account = {} as Parameters<typeof fleetAction>[0]; // store is mocked; no credentials or network
 const owner: FleetUser = { role: "owner", email: "owner@example.invalid" };
@@ -45,7 +45,7 @@ function load(status: LoadStatus, pickup = emptySignoff(), delivery = emptySigno
 const advance = (from: LoadStatus, user: FleetUser = owner) => fleetAction(account, user, { action: "advance", id: "test", from }, "https://example.invalid");
 const file = (phase: "pickup" | "delivery", kind: "photo" | "signature", user: FleetUser = owner) => saveFleetFile(account, user, {
   id: "test", phase, kind, signerName: "Authorized customer",
-  file: new File([new Uint8Array([1,2,3])], kind === "photo" ? "photo.jpg" : "signature.png", {type: kind === "photo" ? "image/jpeg" : "image/png"}),
+  file: new File([kind === "photo" ? new Uint8Array([255,216,255,224,255,217]) : Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==", "base64"))], kind === "photo" ? "photo.jpg" : "signature.png", {type: kind === "photo" ? "image/jpeg" : "image/png"}),
 });
 
 beforeEach(() => {
@@ -107,6 +107,7 @@ describe("transactional pickup and delivery evidence requirements", () => {
     const saved = signoffs(mock.doc!).pickup;
     expect(saved.signatureKey).toMatch(/^fleet\/test\/pickup\/.+\.png$/);
     expect(saved.signerName).toBe("Authorized customer");
+    expect(saved.signedBy).toBe(owner.email);
     await expect(file("pickup","photo")).rejects.toMatchObject({code:"locked"});
     await expect(file("pickup","signature")).rejects.toMatchObject({code:"locked"});
     expect(signoffs(mock.doc!).pickup).toEqual(saved);
@@ -132,5 +133,39 @@ describe("transactional pickup and delivery evidence requirements", () => {
     await expect(file("pickup","photo")).rejects.toMatchObject({code:"locked"});
     await advance("en_route");
     expect(mock.doc?.fields.status).toBe("in_transit");
+  });
+});
+
+
+describe("private evidence hardening", () => {
+  it("rejects a forged MIME label, empty image or invalid phase before writing storage", async () => {
+    load("en_route");
+    const input = { id:"test", phase:"pickup" as const, kind:"photo" as const, signerName:"", file: new File(["fake"],"bad.jpg",{type:"image/jpeg"}) };
+    await expect(saveFleetFile(account, driver, input)).rejects.toMatchObject({status:422});
+    await expect(saveFleetFile(account, driver, {...input,file:new File([],"empty.jpg",{type:"image/jpeg"})})).rejects.toMatchObject({status:422});
+    await expect(saveFleetFile(account, driver, {...input,phase:"invalid" as never})).rejects.toMatchObject({status:422});
+    expect(mock.put).not.toHaveBeenCalled(); expect(mock.patch).not.toHaveBeenCalled();
+  });
+  it("permits private reads only for the owner or assigned driver and a referenced key", async () => {
+    load("in_transit", complete);
+    await expect(fleetFileKey(account,owner,"test",photo.key)).resolves.toBe(photo.key);
+    await expect(fleetFileKey(account,driver,"test",photo.key)).resolves.toBe(photo.key);
+    await expect(fleetFileKey(account,outsider,"test",photo.key)).resolves.toBeNull();
+    await expect(fleetFileKey(account,driver,"test","fleet/other/private.png")).resolves.toBeNull();
+    mock.doc!.fields.driverId="unassigned";
+    await expect(fleetFileKey(account,driver,"test",photo.key)).resolves.toBeNull();
+  });
+  it("does not attach an upload if the driver loses assignment during storage write", async () => {
+    load("en_route");
+    mock.put.mockImplementationOnce(async()=>{mock.doc!.fields.driverId="unassigned";});
+    await expect(file("pickup","photo",driver)).rejects.toMatchObject({status:404});
+    expect(mock.patch).not.toHaveBeenCalled();
+    expect(signoffs(mock.doc!).pickup.photos).toEqual([]);
+  });
+  it("does not attach failed storage uploads or allow them to count toward signing",async()=>{
+    load("en_route");mock.put.mockRejectedValueOnce(new Error("upload failed"));
+    await expect(file("pickup","photo",driver)).rejects.toThrow("upload failed");
+    expect(mock.patch).not.toHaveBeenCalled();
+    await expect(file("pickup","signature",driver)).rejects.toMatchObject({code:"evidence_required"});
   });
 });

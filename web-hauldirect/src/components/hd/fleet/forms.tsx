@@ -19,6 +19,7 @@ import { VinScan } from "@/components/hd/vin-scan";
 import type { TransportDraft } from "@/lib/transport-workspace";
 import { workspaceLabel } from "@/lib/transport-workspace";
 import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, phaseComplete, signatureRecorded } from "@/lib/evidence";
+import type { EvidenceInput } from "@/lib/evidence";
 import { evidenceTitle } from "@/components/hd/fleet/evidence";
 import { FREIGHT_CATEGORIES, FREIGHT_NUMBERS, loadAssignment, readiness, shipmentNumbers, shipmentPayload, VIN_PATTERN } from "@/lib/shipment-creation";
 import type { ShipmentKind, ShipmentValues } from "@/lib/shipment-creation";
@@ -332,7 +333,9 @@ async function jpeg(file: File): Promise<Blob> {
   }
 }
 
-function PrivateImage({ user, loadId, fileKey, alt, className, lang }: { user: User; loadId: string; fileKey: string; alt: string; className: string; lang: Lang }) {
+type LocalEvidenceAdapter = { upload: (input: EvidenceInput) => Promise<void>; read: (id: string, key: string) => Blob };
+
+function PrivateImage({ user, readPreview, loadId, fileKey, alt, className, lang }: { user?: User; readPreview?: LocalEvidenceAdapter["read"]; loadId: string; fileKey: string; alt: string; className: string; lang: Lang }) {
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -343,11 +346,16 @@ function PrivateImage({ user, loadId, fileKey, alt, className, lang }: { user: U
     setUrl("");
     setFailed(false);
     void (async () => {
-      const res = await fetch(`/api/fleet/file?id=${encodeURIComponent(loadId)}&key=${encodeURIComponent(fileKey)}`, {
-        headers: { authorization: `Bearer ${await user.getIdToken()}` },
-      });
-      if (!res.ok) throw new Error("Evidence could not be loaded.");
-      const blob = await res.blob();
+      let blob: Blob;
+      if (readPreview) blob = readPreview(loadId, fileKey);
+      else {
+        if (!user) throw new Error("Sign in to view evidence.");
+        const res = await fetch(`/api/fleet/file?id=${encodeURIComponent(loadId)}&key=${encodeURIComponent(fileKey)}`, {
+          cache: "no-store", headers: { authorization: `Bearer ${await user.getIdToken()}` },
+        });
+        if (!res.ok) throw new Error("Evidence could not be loaded.");
+        blob = await res.blob();
+      }
       if (!live) return;
       made = URL.createObjectURL(blob);
       setUrl(made);
@@ -356,15 +364,16 @@ function PrivateImage({ user, loadId, fileKey, alt, className, lang }: { user: U
       live = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [user, loadId, fileKey, attempt]);
+  }, [user, readPreview, loadId, fileKey, attempt]);
   if (failed) return <button type="button" onClick={() => setAttempt(n => n + 1)} className={`${className} grid place-items-center bg-[#1B222E] p-1 text-xs`}>{w("Retry image", "Reintentar imagen")}</button>;
   return url ? <img src={url} alt={alt} className={className} /> : <div className={`${className} animate-pulse bg-[#1B222E]`} role="status" aria-label={w("Loading evidence", "Cargando evidencia")} />;
 }
 
 export function SignoffSection({
-  user, load, phase, t, lang, onSnapshot,
+  user, previewEvidence, load, phase, t, lang, onSnapshot,
 }: {
-  user: User;
+  user?: User;
+  previewEvidence?: LocalEvidenceAdapter;
   load: FleetLoad;
   phase: Phase;
   t: T;
@@ -423,12 +432,16 @@ export function SignoffSection({
   }
 
   async function upload(blob: Blob, kind: "photo" | "signature") {
+    const file = new File([blob], kind === "photo" ? "photo.jpg" : "signature.png", { type: blob.type });
+    const signerName = kind === "signature" ? name.trim() : "";
+    if (previewEvidence) return previewEvidence.upload({ id: load.id, phase, kind, signerName, file });
+    if (!user) throw new Error("Sign in to save evidence.");
     const form = new FormData();
     form.set("id", load.id);
     form.set("phase", phase);
     form.set("kind", kind);
-    form.set("signerName", kind === "signature" ? name.trim() : "");
-    form.set("file", new File([blob], kind === "photo" ? "photo.jpg" : "signature.png", { type: blob.type }));
+    form.set("signerName", signerName);
+    form.set("file", file);
     onSnapshot(await operatorFetch<FleetSnapshot>(user, "/api/fleet/file", { method: "POST", body: form }));
   }
 
@@ -488,6 +501,7 @@ export function SignoffSection({
         <h3 className="text-lg font-bold">{evidenceTitle(phase, lang)}</h3>
         {complete && <span className="flex items-center gap-1 text-xs font-bold text-emerald-300"><Check className="size-4" />{w("Evidence complete", "Evidencia completa")}</span>}
       </div>
+      {previewEvidence && <p className="mt-2 rounded-lg border border-hd-gold/35 p-2 text-xs text-hd-gold-hi">{w("TEST EVIDENCE ONLY · use sample photos and a fictional signature. Saved in this tab only; nothing uploads to the cloud.", "SOLO EVIDENCIA DE PRUEBA · usa fotos y firma ficticias. Se guarda solo en esta pestaña, sin subir a la nube.")}</p>}
       {locked ? (
         <p className="mt-3 rounded-lg bg-[#0A0C10]/40 p-3 text-sm text-[#C7CCD3]">{w("Complete pickup photos and signature, then mark picked up to unlock delivery evidence.", "Completa las fotos y firma de recogida y marca la carga como recogida para habilitar la evidencia de entrega.")}</p>
       ) : (
@@ -496,12 +510,13 @@ export function SignoffSection({
             <h4 className="font-semibold text-hd-gold-hi">{w("Photo evidence", "Evidencia fotográfica")}</h4>
             <span className="text-xs text-[#C7CCD3]">{data.photos.length} / {MAX_PHASE_PHOTOS}</span>
           </div>
+          {data.signedAt && !supplemental && <p className="mt-2 flex items-center gap-1 text-xs text-emerald-300">{w("Sealed · read only", "Sellada · solo lectura")}</p>}
           {supplemental && <p className="mt-2 text-xs text-amber-300">{w("This older signed record has no photos. Add one supplemental photo; the original signature and time will be preserved.", "Este registro firmado anterior no tiene fotos. Agrega una foto adicional; se conservarán la firma y hora originales.")}</p>}
           {!data.photos.length && !supplemental && <p className="mt-2 text-sm text-[#C7CCD3]">{w("Photograph the vehicle or cargo condition before signing (at least one photo).", "Fotografía el estado del vehículo o carga antes de firmar (al menos una foto).")}</p>}
           {data.photos.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {data.photos.map((p, i) => (
               <figure key={p.id} className="min-w-0">
-                <PrivateImage user={user} loadId={load.id} fileKey={p.key} alt={`${t(phase)} ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" lang={lang} />
+                <PrivateImage user={user} readPreview={previewEvidence?.read} loadId={load.id} fileKey={p.key} alt={`${t(phase)} ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" lang={lang} />
                 <figcaption className="mt-1 text-[10px] text-[#C7CCD3]">{p.at ? new Date(p.at).toLocaleString(lang === "es" ? "es-US" : "en-US") : ""}</figcaption>
               </figure>
             ))}
@@ -523,7 +538,7 @@ export function SignoffSection({
             {data.signedAt ? (
               <div className="mt-3">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-300"><Check className="size-4" />{t("signedBy")} {data.signerName} · {new Date(data.signedAt).toLocaleString(lang === "es" ? "es-US" : "en-US")}</p>
-                {data.signatureKey ? <PrivateImage user={user} loadId={load.id} fileKey={data.signatureKey} alt={signatureLabel} className="mt-2 h-24 w-full rounded-lg bg-[#F4F1EA] object-contain" lang={lang} /> : <p className="mt-2 text-xs text-amber-300">{w("Signature image is missing from this older record.", "Falta la imagen de firma en este registro anterior.")}</p>}
+                {data.signatureKey ? <PrivateImage user={user} readPreview={previewEvidence?.read} loadId={load.id} fileKey={data.signatureKey} alt={signatureLabel} className="mt-2 h-24 w-full rounded-lg bg-[#F4F1EA] object-contain" lang={lang} /> : <p className="mt-2 text-xs text-amber-300">{w("Signature image is missing from this older record.", "Falta la imagen de firma en este registro anterior.")}</p>}
               </div>
             ) : !data.photos.length ? (
               <p className="mt-2 rounded-lg border border-hd-gold/20 p-3 text-sm text-[#C7CCD3]">{w("Save at least one photo above to unlock the signature.", "Guarda al menos una foto arriba para habilitar la firma.")}</p>

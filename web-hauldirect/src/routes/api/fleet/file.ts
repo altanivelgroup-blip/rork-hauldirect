@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/fleet/file")({
           const file = key ? await getFile(key) : null;
           if (!file) return noStoreJson({ ok: false, error: "Not found." }, 404);
           return new Response(file.bytes, {
-            headers: { "content-type": file.contentType, "cache-control": "private, max-age=3600" },
+            headers: { "content-type": file.contentType, "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
           });
         } catch (error) {
           return dispatchResponse(error);
@@ -31,10 +31,15 @@ export const Route = createFileRoute("/api/fleet/file")({
           const form = await request.formData();
           const file = form.get("file");
           if (!(file instanceof File)) return noStoreJson({ ok: false, error: "Choose a photo." }, 422);
+          const phase = form.get("phase");
+          const kind = form.get("kind");
+          if ((phase !== "pickup" && phase !== "delivery") || (kind !== "photo" && kind !== "signature")) {
+            return noStoreJson({ ok: false, error: "Choose a valid evidence phase and type." }, 422);
+          }
           await saveFleetFile(auth.account, auth.user, {
             id: String(form.get("id") ?? ""),
-            phase: form.get("phase") === "delivery" ? "delivery" : "pickup",
-            kind: form.get("kind") === "signature" ? "signature" : "photo",
+            phase,
+            kind,
             signerName: String(form.get("signerName") ?? ""),
             file,
           });

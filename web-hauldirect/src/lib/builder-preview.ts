@@ -1,5 +1,5 @@
 // Local-only review data. This module has no Firebase, fetch, storage or auth dependencies.
-import { EQUIPMENT, OWNER_DRIVER, emptySignoff, ratePerMileCents } from "@/lib/fleet";
+import { EQUIPMENT, OWNER_DRIVER, LOAD_STATUSES, emptySignoff, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot } from "@/lib/fleet";
 import { missingEvidenceForAdvance } from "@/lib/evidence";
 import { FREIGHT_NUMBERS, kindOf, readiness, loadAssignment, shipmentPayload } from "@/lib/shipment-creation";
@@ -60,8 +60,9 @@ export function builderAction(data: FleetSnapshot, body: Record<string, unknown>
     }
     case "advance":
       if (!load || load.status!==s("from") || missingEvidenceForAdvance(load)) throw new Error("The required pickup or delivery evidence has not been recorded.");
-      if (load.status==="booked") load.status="en_route";
-      else throw new Error("Evidence collection is not connected in builder preview.");
+      const status=LOAD_STATUSES[LOAD_STATUSES.indexOf(load.status)+1];
+      if(!status) throw new Error("This shipment is already delivered.");
+      load.status=status;
       break;
     default: throw new Error("This action requires a connected operator account. No live action was taken.");
   }
