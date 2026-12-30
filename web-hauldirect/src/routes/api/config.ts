@@ -7,7 +7,7 @@ import { publicConfig } from "@/server/firebase";
 export const Route = createFileRoute("/api/config")({
   server: {
     handlers: {
-      GET: () => Response.json(publicConfig(), { headers: { "cache-control": "no-store" } }),
+      GET: () => Response.json({ ...publicConfig(), fieldApiVersion: 1 }, { headers: { "cache-control": "no-store" } }),
     },
   },
 });
