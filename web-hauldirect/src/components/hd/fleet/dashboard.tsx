@@ -31,6 +31,7 @@ import { DispatchOverview } from "@/components/hd/tracking/dispatch-overview";
 import { OwnerAlerts, OwnerAnalytics, OwnerDocuments, OwnerInvoices, ActiveRequestLoads, CompletedRequestLoads } from "@/components/hd/fleet/owner-insights";
 import { TrackingCenter } from "@/components/hd/tracking/center";
 import { MessageCenter } from "@/components/hd/tracking/messages";
+import { QuickEvidenceWorkspace } from "@/components/hd/fleet/quick-evidence";
 import { MaintenanceWorkspace } from "@/components/hd/fleet/maintenance";
 
 const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
@@ -63,6 +64,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
   const [busyId, setBusyId] = useState("");
   const [form, setForm] = useState<"load" | "truck" | "trailer" | null>(() => initialCreate ? "load" : null);
   const [signoffId, setSignoffId] = useState("");
+  const [quickEvidenceOpen,setQuickEvidenceOpen]=useState(false);
   const [signoffPhase, setSignoffPhase] = useState<Phase>("pickup");
   const [fleetWanted, setFleetWanted] = useState(false);
   const [truckFilter, setTruckFilter] = useState("");
@@ -169,6 +171,8 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
     </section>
   ) : null;
 
+  if (quickEvidenceOpen && data) return <QuickEvidenceWorkspace key={user.uid} user={user} lang={lang} onClose={()=>setQuickEvidenceOpen(false)}/>;
+
   // Shipment creation is a dedicated page, not a narrow drawer. Other
   // drawers (equipment, invoice, card and evidence) retain their workflows.
   if (form === "load" && data && owner) return <ShipmentWorkspace
@@ -198,6 +202,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
           <button type="button" className={small} onClick={() => setCardOpen(true)} disabled={!data}>
             <QrCode className="size-4" /> {t("myCard")}
           </button>
+          {data && <button type="button" className={small} onClick={()=>setQuickEvidenceOpen(true)}>{w("Quick Evidence","Evidencia rápida")}</button>}
           <AppearanceButton lang={lang} />
           <LanguageToggle lang={lang} onChange={onLang} />
           <button type="button" onClick={() => { writeDraft(user.uid, null); onSignOut(); }} aria-label={t("signOut")} className={small}>
