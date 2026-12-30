@@ -169,3 +169,38 @@ describe("private evidence hardening", () => {
     await expect(file("pickup","signature",driver)).rejects.toMatchObject({code:"evidence_required"});
   });
 });
+
+
+describe("owner-only dispatch corrections",()=>{
+  const seed=()=>{
+    load("booked");
+    Object.assign(mock.doc!.fields,{shipmentKind:"freight",originCity:"Las Vegas",originState:"NV",originStreet:"TEST pickup",destCity:"Henderson",destState:"NV",destStreet:"TEST delivery",
+      pickupDate:"2026-12-30",deliveryDate:"2026-12-31",deliveryStart:"12:00",deliveryEnd:"14:00",invoiceId:"",rateCents:1000});
+  };
+  const edit=(before:Record<string,unknown>,changes:Record<string,unknown>,actor:FleetUser=owner)=>fleetAction(account,actor,{action:"editDispatch",id:"test",before,changes},"https://example.invalid");
+  it("patches only approved fields transactionally and records the operator",async()=>{
+    seed();await edit({deliveryStart:"12:00",destCity:"Henderson"},{deliveryStart:"13:00",destCity:"Boulder City"});
+    expect(mock.patch).toHaveBeenCalledOnce();
+    expect(mock.patch).toHaveBeenCalledWith({deliveryStart:"13:00",destCity:"Boulder City",clericalEditedBy:owner.email,clericalEditedAt:expect.any(String)});
+    expect(mock.doc?.fields.status).toBe("booked");
+    expect(mock.doc?.fields.rateCents).toBe(1000);
+    expect(mock.autoSend).not.toHaveBeenCalled();
+  });
+  it("rejects driver attempts, stale edits, tampered fields and corrupt evidence",async()=>{
+    seed();
+    await expect(edit({destCity:"Henderson"},{destCity:"New"},driver)).rejects.toMatchObject({code:"forbidden"});
+    await expect(edit({destCity:"Old"},{destCity:"New"})).rejects.toMatchObject({code:"stale"});
+    await expect(edit({status:"booked"},{status:"delivered"})).rejects.toMatchObject({code:"invalid"});
+    mock.doc!.fields.signoffsJson="{corrupt";
+    await expect(edit({destCity:"Henderson"},{destCity:"New"})).rejects.toMatchObject({code:"locked"});
+    expect(mock.patch).not.toHaveBeenCalled();
+  });
+  it("protects shipment data after pickup evidence but permits delivery scheduling before delivery",async()=>{
+    seed();mock.doc!.fields.status="in_transit";mock.doc!.fields.signoffsJson=JSON.stringify({pickup:complete,delivery:emptySignoff()});
+    await expect(edit({destCity:"Henderson"},{destCity:"New"})).rejects.toMatchObject({code:"locked"});
+    await edit({deliveryStart:"12:00"},{deliveryStart:"13:00"});
+    mock.doc!.fields.signoffsJson=JSON.stringify({pickup:complete,delivery:complete});
+    await expect(edit({deliveryStart:"13:00"},{deliveryStart:"12:00"})).rejects.toMatchObject({code:"locked"});
+    expect(mock.autoSend).not.toHaveBeenCalled();
+  });
+});

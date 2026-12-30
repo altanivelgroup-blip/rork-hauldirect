@@ -2,6 +2,7 @@
 import { EQUIPMENT, OWNER_DRIVER, LOAD_STATUSES, emptySignoff, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot } from "@/lib/fleet";
 import { missingEvidenceForAdvance } from "@/lib/evidence";
+import { dispatchEditPatch } from "@/lib/dispatch-edit";
 import { FREIGHT_NUMBERS, kindOf, readiness, loadAssignment, shipmentPayload } from "@/lib/shipment-creation";
 
 export function builderSnapshot(): FleetSnapshot {
@@ -58,6 +59,9 @@ export function builderAction(data: FleetSnapshot, body: Record<string, unknown>
       if (!load || load.status==="delivered" || !truck || (driverId!==OWNER_DRIVER&&!next.drivers.some(d=>d.id===driverId))) throw new Error("Select an available preview truck and active driver.");
       load.truckId=truck.id;load.driverId=driverId;break;
     }
+    case "editDispatch":
+      if (data.me.role!=="owner" || !load || Object.keys(body).some(k=>!["action","id","before","changes"].includes(k))) throw new Error("Only the operator can edit a shipment.");
+      Object.assign(load,dispatchEditPatch(load,body.before,body.changes));break;
     case "advance":
       if (!load || load.status!==s("from") || missingEvidenceForAdvance(load)) throw new Error("The required pickup or delivery evidence has not been recorded.");
       const status=LOAD_STATUSES[LOAD_STATUSES.indexOf(load.status)+1];
@@ -72,3 +76,4 @@ export function builderAction(data: FleetSnapshot, body: Record<string, unknown>
     avgRatePerMileCents:ratePerMileCents({rateCents:next.loads.reduce((sum,l)=>sum+l.rateCents,0),loadedMiles:miles,deadheadMiles:0})};
   return next;
 }
+

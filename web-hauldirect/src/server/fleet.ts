@@ -6,6 +6,7 @@ import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } 
 import { INVOICES, LEADS, autoSend, contactFields, deleteTestBilling, ensureInvoice, markPaid, readProfile, saveProfile, sendInvoice, sending, setLeadStatus, toInvoice, toLead } from "@/server/billing";
 import { evidenceImageMatches, evidenceInputIssue, evidenceWriteIssue, missingEvidenceForAdvance } from "@/lib/evidence";
 import { signoffs, toLoad } from "@/server/fleet-load";
+import { dispatchEditPatch, DispatchEditError } from "@/lib/dispatch-edit";
 import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
 import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
 import { noStoreJson } from "@/server/operator-auth";
@@ -292,6 +293,29 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
 
   requireOwner(user);
   if (action === "createLoad") return createLoad(account, body, user.email);
+  if (action === "editDispatch") {
+    if (Object.keys(body).some(k=>!["action","id","before","changes"].includes(k))) invalid("Invalid edit fields.");
+    return editLoad(account, user, id, doc => {
+      // Never treat corrupt evidence or an unknown lifecycle as editable.
+      try {
+        if(doc.fields.signoffsJson!==undefined&&typeof doc.fields.signoffsJson!=="string")throw new Error("invalid");
+        const raw=JSON.parse(str(doc,"signoffsJson")||"{}");
+        if (!raw || typeof raw!=="object" || Array.isArray(raw) || !LOAD_STATUSES.some(v=>v===str(doc,"status"))) throw new Error("invalid");
+        for (const phase of ["pickup","delivery"]) {
+          if (raw[phase]!==undefined && (!raw[phase] || typeof raw[phase]!=="object" || Array.isArray(raw[phase]) ||
+            (raw[phase].photos!==undefined && !Array.isArray(raw[phase].photos)))) throw new Error("invalid");
+        }
+      } catch { throw new DispatchError("Shipment evidence needs review before corrections.","locked",409); }
+      try {
+        const patch=dispatchEditPatch(toLoad(doc),body.before,body.changes);
+        return {...patch,clericalEditedAt:new Date().toISOString(),clericalEditedBy:user.email};
+      } catch (error) {
+        if (error instanceof DispatchEditError) throw new DispatchError(error.message,error.code,error.code==="invalid"?422:409);
+        throw error;
+      }
+    });
+  }
+
   if (action === "saveContact") {
     const fields = contactFields(body);
     return editLoad(account, user, id, () => fields);
@@ -403,3 +427,4 @@ export async function fleetFileKey(account: Account, user: FleetUser, id: string
   const keys = [all.pickup, all.delivery].flatMap((s) => [s.signatureKey, ...s.photos.map((p) => p.key)]);
   return key && keys.includes(key) ? key : null;
 }
+

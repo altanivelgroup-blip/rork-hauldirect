@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { GoldButton } from "@/components/hd/brand";
 import { FleetDashboard } from "@/components/hd/fleet/dashboard";
+import { PreviewAppearanceProvider } from "@/components/hd/appearance";
 import { NotConnected, OperatorBackdrop } from "@/components/hd/operator-shell";
 import type { Lang } from "@/lib/fleet-i18n";
 import type { PublicConfig } from "@/lib/transport-request";
@@ -11,7 +12,7 @@ export function BuilderPreviewEntry({ config }: { config: PublicConfig }) {
   const [entered, setEntered] = useState(false);
   const [lang, setLang] = useState<Lang>("en");
   if (!config.builderPreview || config.firebase || config.mode !== "demo") return <OperatorBackdrop><NotConnected config={config}/></OperatorBackdrop>;
-  if (entered) return <OperatorBackdrop><FleetDashboard preview lang={lang} onLang={setLang} onSignOut={()=>setEntered(false)}/></OperatorBackdrop>;
+  if (entered) return <OperatorBackdrop><PreviewAppearanceProvider><FleetDashboard preview lang={lang} onLang={setLang} onSignOut={()=>setEntered(false)}/></PreviewAppearanceProvider></OperatorBackdrop>;
   return <OperatorBackdrop><NotConnected config={config} previewAction={
     <div className="mt-6 space-y-3">
       <GoldButton type="button" onClick={()=>setEntered(true)}>Quick Sign In — Builder Preview</GoldButton>
@@ -19,3 +20,4 @@ export function BuilderPreviewEntry({ config }: { config: PublicConfig }) {
     </div>
   }/></OperatorBackdrop>;
 }
+

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "firebase/auth";
-import { Check, Palette, RefreshCw } from "lucide-react";
+import { Check, Palette, RefreshCw, Settings } from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -12,7 +12,8 @@ import type { CardAccent } from "@/lib/card-theme";
 import type { Lang } from "@/lib/fleet-i18n";
 
 type Appearance = { accent: CardAccent; role: "owner" | "driver" };
-type AppearanceContextValue = { query: ReturnType<typeof useAppearanceQuery>; draft: CardAccent | null; preview: (accent: CardAccent | null) => void; save: (accent: CardAccent) => Promise<void> };
+type AppearanceQuery = {data?:Appearance;isPending:boolean;isError:boolean;error:Error|null;refetch:()=>Promise<unknown>};
+type AppearanceContextValue = { query: AppearanceQuery; draft: CardAccent | null; preview: (accent: CardAccent | null) => void; save: (accent: CardAccent) => Promise<void>; local?:boolean };
 const Context = createContext<AppearanceContextValue | null>(null);
 
 function useAppearanceQuery(user: User) {
@@ -25,11 +26,7 @@ function useAppearanceQuery(user: User) {
   });
 }
 
-export function AppearanceProvider({ user, children }: { user: User; children: ReactNode }) {
-  const query = useAppearanceQuery(user);
-  const client = useQueryClient();
-  const [draft, setDraft] = useState<CardAccent | null>(null);
-  const accent = draft ?? normalizeCardAccent(query.data?.accent);
+function useAccentTheme(accent:CardAccent) {
   useEffect(() => {
     const root = document.documentElement;
     const prior = ["--hd-gold", "--hd-gold-hi"].map((v) => root.style.getPropertyValue(v));
@@ -40,6 +37,14 @@ export function AppearanceProvider({ user, children }: { user: User; children: R
       ["--hd-gold", "--hd-gold-hi"].forEach((v, i) => prior[i] ? root.style.setProperty(v, prior[i]) : root.style.removeProperty(v));
     };
   }, [accent]);
+}
+
+export function AppearanceProvider({ user, children }: { user: User; children: ReactNode }) {
+  const query = useAppearanceQuery(user);
+  const client = useQueryClient();
+  const [draft, setDraft] = useState<CardAccent | null>(null);
+  const accent = draft ?? normalizeCardAccent(query.data?.accent);
+  useAccentTheme(accent);
   async function save(next: CardAccent) {
     const result = await operatorFetch<Appearance>(user, "/api/fleet/appearance", { method: "POST", body: JSON.stringify({ accent: next }) });
     await client.cancelQueries({ queryKey: ["appearance", user.uid] });
@@ -47,6 +52,17 @@ export function AppearanceProvider({ user, children }: { user: User; children: R
     setDraft(null);
   }
   return <Context.Provider value={{ query, draft, preview: setDraft, save }}>{children}</Context.Provider>;
+}
+
+// Disconnected review: in-memory only, never calls Firebase or operatorFetch.
+export function PreviewAppearanceProvider({children}:{children:ReactNode}) {
+  const [current,setCurrent]=useState<CardAccent>("gold");
+  const [draft,setDraft]=useState<CardAccent|null>(null);
+  useAccentTheme(draft??current);
+  return <Context.Provider value={{
+    query:{data:{accent:current,role:"owner"},isPending:false,isError:false,error:null,refetch:async()=>undefined},
+    draft,preview:setDraft,save:async accent=>{setCurrent(accent);setDraft(null);},local:true,
+  }}>{children}</Context.Provider>;
 }
 
 export function AppearanceButton({ lang = "en", className = "" }: { lang?: Lang; className?: string }) {
@@ -83,16 +99,16 @@ export function AppearanceButton({ lang = "en", className = "" }: { lang?: Lang;
   return (
     <>
       <button type="button" onClick={() => close(true)} className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-hd-gold/45 px-3 text-[13px] font-semibold text-hd-gold-hi active:scale-95 ${className}`}>
-        <Palette className="size-4" /> {title}
+        <Settings className="size-4" /> {es ? "Configuración" : "Settings"}
       </button>
       <Sheet open={open} onOpenChange={close}>
         <SheetContent side="right" className="w-full overflow-y-auto border-l border-hd-gold/40 bg-[#0F1A2B] p-5 text-[#F4F1EA] sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle className="text-left text-[24px] font-bold">{title}</SheetTitle>
-            <SheetDescription className="text-left text-[14px] text-[#C7CCD3]">{es ? "Personaliza los colores de tu espacio de trabajo. La elección se guarda para tu empresa." : "Make HaulDirect your own. Your company’s dashboard, dispatch and driver web screens share this color."}</SheetDescription>
+            <SheetTitle className="text-left text-[24px] font-bold"><Palette className="mr-2 inline size-5 text-hd-gold-hi"/>{title}</SheetTitle>
+            <SheetDescription className="text-left text-[14px] text-[#C7CCD3]">{context.local ? (es?"Prueba los colores sin cambiar datos reales. Se restablecen al salir de la vista de prueba.":"Try the workspace colors. Preview settings reset when you leave; nothing is saved to Firebase.") : (es ? "Personaliza los colores de tu espacio de trabajo. La elección se guarda para tu empresa." : "Make HaulDirect your own. Your company’s dashboard, dispatch and driver web screens share this color.")}</SheetDescription>
           </SheetHeader>
           {query.isPending ? <p className="mt-6 text-sm" role="status">{es ? "Cargando apariencia…" : "Loading appearance…"}</p> : query.isError ? (
-            <div className="mt-6 space-y-3"><p role="alert" className="text-sm text-[#FCA5A5]">{query.error.message}</p><GoldButton onClick={() => void query.refetch()}><RefreshCw className="size-4" /> {es ? "Reintentar" : "Retry"}</GoldButton></div>
+            <div className="mt-6 space-y-3"><p role="alert" className="text-sm text-[#FCA5A5]">{query.error?.message ?? (es?"No se pudo cargar.":"Could not load appearance.")}</p><GoldButton onClick={() => void query.refetch()}><RefreshCw className="size-4" /> {es ? "Reintentar" : "Retry"}</GoldButton></div>
           ) : (
             <div className="mt-6 flex flex-col gap-5">
               <fieldset disabled={busy} className="space-y-3">
@@ -127,3 +143,4 @@ export function AppearanceButton({ lang = "en", className = "" }: { lang?: Lang;
     </>
   );
 }
+

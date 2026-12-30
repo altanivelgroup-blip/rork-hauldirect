@@ -12,6 +12,7 @@ import type { TransportDraft } from "@/lib/transport-workspace";
 import type { ReactNode } from "react";
 
 import { AppearanceButton } from "@/components/hd/appearance";
+import { DispatchEditForm, EditShipmentButton } from "@/components/hd/fleet/dispatch-edit";
 import { Badge, Card, GoldButton, Wordmark } from "@/components/hd/brand";
 import { SelectInput, TextInput } from "@/components/hd/fields";
 import { CardPanel, InvoiceBadge, InvoicePanel } from "@/components/hd/fleet/billing";
@@ -97,6 +98,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
   const [truckFilter, setTruckFilter] = useState("");
   const [driverFilter, setDriverFilter] = useState("");
   const [invoiceLoadId, setInvoiceLoadId] = useState("");
+  const [editingLoad, setEditingLoad] = useState<FleetLoad | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
   const [leadId, setLeadId] = useState("");
   const [view, setView] = useState<WorkspaceView>("home");
@@ -148,7 +150,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
     if (!preview||!localData) return;
     previewDriverView(localData,previewProfiles,id);
     previewState.current.actor=id;
-    setPreviewActor(id);setError("");setForm(null);setSignoffId("");setInvoiceLoadId("");setCardOpen(false);setLeadId("");
+    setPreviewActor(id);setError("");setForm(null);setSignoffId("");setInvoiceLoadId("");setEditingLoad(null);setCardOpen(false);setLeadId("");
     setTruckFilter("");setDriverFilter("");setDispatchFilter("active");setDispatchSearch("");setRoadSos(false);setView(id===OWNER_DRIVER?"drivers":"home");
     window.scrollTo({top:0,behavior:"instant"});
   }
@@ -250,7 +252,7 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
             <QrCode className="size-4" /> {t("myCard")}
           </button>
           <button type="button" onClick={roadside} className="flex h-9 items-center gap-1.5 rounded-full border border-red-400/50 bg-red-500/10 px-3 text-sm font-bold text-red-300"><ShieldAlert className="size-4"/>SOS</button>
-          <AppearanceButton lang={lang} />
+          {owner && <AppearanceButton lang={lang} />}
           <LanguageToggle lang={lang} onChange={onLang} />
           <button type="button" onClick={() => { if (user && !preview) writeDraft(user.uid, null); onSignOut(); }} aria-label={t("signOut")} className={small}>
             <LogOut className="size-4" />
@@ -320,8 +322,8 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
                   </>}
                 </div>
               </Card>
-              {dispatchFilter !== "delivered" && <LoadPresentation title={t("board")} loads={active} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} lang={lang} emptyMessage={dispatchSearch || dispatchFilter !== "active" && dispatchFilter !== "all" ? w("No transports match this filter.", "No hay transportes que coincidan con este filtro.") : t("noLoads")} onNew={owner && !loads.length ? startNew : undefined} />}
-              {(done.length > 0 || dispatchFilter === "delivered") && <LoadPresentation title={t("delivered_list")} loads={done} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} lang={lang} emptyMessage={w("No delivered transports match this view.", "No hay transportes entregados en esta vista.")} />}
+              {dispatchFilter !== "delivered" && <LoadPresentation title={t("board")} loads={active} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onEdit={load=>{setError("");setEditingLoad(load);}} lang={lang} emptyMessage={dispatchSearch || dispatchFilter !== "active" && dispatchFilter !== "all" ? w("No transports match this filter.", "No hay transportes que coincidan con este filtro.") : t("noLoads")} onNew={owner && !loads.length ? startNew : undefined} />}
+              {(done.length > 0 || dispatchFilter === "delivered") && <LoadPresentation title={t("delivered_list")} loads={done} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onEdit={load=>{setError("");setEditingLoad(load);}} lang={lang} emptyMessage={w("No delivered transports match this view.", "No hay transportes entregados en esta vista.")} />}
               {leads}
             </div>
             <aside className="flex min-w-0 flex-col gap-4" aria-label={w("Dispatch overview and equipment", "Resumen de despacho y equipo")}>
@@ -363,6 +365,10 @@ export function FleetDashboard({ user, preview, lang, onLang, onSignOut }: Dashb
           <Drawer open={form === "truck" || form === "trailer"} title={t("addUnit")} onClose={closeForm}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
             {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={closeForm} />}
+          </Drawer>
+          <Drawer open={Boolean(editingLoad && owner)} title={w("Edit shipment","Editar envío")} onClose={()=>{if(busyId && busyId===editingLoad?.id)return;setEditingLoad(null);setError("");}}>
+            {editingLoad && owner && <DispatchEditForm key={editingLoad.id} load={editingLoad} lang={lang} act={act} onDone={()=>setEditingLoad(null)}/>}
+            {editingLoad && error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
           </Drawer>
           <Drawer open={Boolean(billing)} title={t("invoice")} onClose={() => setInvoiceLoadId("")}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
@@ -436,6 +442,7 @@ type LoadPresentationProps = {
   busyId: string;
   onSignoff: OpenEvidence;
   onInvoice: (id: string) => void;
+  onEdit: (load: FleetLoad) => void;
   lang: Lang;
   emptyMessage: string;
   onNew?: () => void;
@@ -578,7 +585,7 @@ export function LoadActions({ load, owner, t, lang, act, busyId, onSignoff, onIn
     {owner && <button type="button" className={small} onClick={() => onInvoice(load.id)}><ReceiptText className="size-4" />{t("invoice")}</button>}
   </div>;
 }
-function LoadCards({ title, loads, snapshot, fleet, t, act, busyId, onSignoff, onInvoice, lang, emptyMessage, onNew }: LoadPresentationProps) {
+function LoadCards({ title, loads, snapshot, fleet, t, act, busyId, onSignoff, onInvoice, onEdit, lang, emptyMessage, onNew }: LoadPresentationProps) {
   const owner = snapshot.me.role === "owner";
   return (
     <section className="mt-4" aria-label={title}>
@@ -591,7 +598,7 @@ function LoadCards({ title, loads, snapshot, fleet, t, act, busyId, onSignoff, o
             <Card key={load.id} className="flex h-full min-w-0 flex-col rounded-xl p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="break-all font-mono text-xs font-semibold text-hd-gold-hi">{load.reference}</p>
-                <Badge tone={load.status === "delivered" ? "success" : load.status === "booked" ? "silver" : "gold"}>{t(load.status)}</Badge>
+                <div className="flex flex-wrap items-center gap-2"><EditShipmentButton load={load} owner={owner} lang={lang} onEdit={()=>onEdit(load)}/><Badge tone={load.status === "delivered" ? "success" : load.status === "booked" ? "silver" : "gold"}>{t(load.status)}</Badge></div>
               </div>
               <h3 className="mt-2 break-words text-lg font-bold">{vehicleLabel(load)}</h3>
               <p className="mt-1 break-all font-mono text-xs text-[#F4F1EA]/55">{load.shipmentKind === "freight" ? freightSummary(load, lang) || t(load.equipment) : load.vin || t(load.equipment)}</p>
@@ -632,6 +639,7 @@ function LoadTable({
   busyId,
   onSignoff,
   onInvoice,
+  onEdit,
   emptyMessage,
   onNew,
   lang,
@@ -668,6 +676,7 @@ function LoadTable({
                       {load.pickupEnd && `–${load.pickupEnd}`} → {load.deliveryDate} {load.deliveryStart}
                       {load.deliveryEnd && `–${load.deliveryEnd}`}
                     </p>
+                     <div className="mt-2"><EditShipmentButton load={load} owner={owner} lang={lang} onEdit={()=>onEdit(load)}/></div>
                   </td>
                   <td className={cell}>
                     <p>{[load.year, load.make, load.model].filter(Boolean).join(" ") || load.commodity || "—"}</p>
@@ -706,3 +715,4 @@ function LoadTable({
     </Card>
   );
 }
+
