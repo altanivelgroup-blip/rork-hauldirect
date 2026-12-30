@@ -80,7 +80,7 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
       me: { role: "driver", driverId: user.driver.id, name: user.driver.name },
       units: units.filter((unit) => mine.has(unit.id) || unit.driverId === user.driver.id),
       loads,
-      drivers: [{ id: user.driver.id, name: user.driver.name }],
+      drivers: [{ id: user.driver.id, name: user.driver.name, active: true }],
       kpis: null,
       invoices: [],
       leads: [],
@@ -89,7 +89,7 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
     };
   }
 
-  const drivers = (await listDrivers(account)).filter((d) => d.active).map((d) => ({ id: d.id, name: d.name }));
+  const drivers = (await listDrivers(account)).filter((d) => d.active).map((d) => ({ id: d.id, name: d.name, active: true }));
   const since = Date.now() - 30 * 86_400_000;
   const recent = new Set(
     loadDocs.filter((doc) => str(doc, "status") === "delivered" && Date.parse(str(doc, "deliveredAt")) >= since).map((d) => d.id),
@@ -246,7 +246,18 @@ async function createLoad(account: Account, body: Record<string, unknown>, email
     createdBy: email,
     createdAt: new Date().toISOString(),
   };
-  await fsCreate(account, LOADS, fields);
+  console.info("HaulDirect shipment validated", {collection: LOADS, kind: kind ?? "legacy"});
+  try {
+    await fsCreate(account, LOADS, fields);
+  } catch (error) {
+    const status = error instanceof Error ? /^Firestore create failed \((\d+)\)/.exec(error.message)?.[1] : undefined;
+    console.warn("HaulDirect shipment Firestore write failed", {collection: LOADS, status: status ?? "unknown"});
+    throw new DispatchError(status === "403" || status === "401"
+      ? "Firestore denied the shipment write. Check the HaulDirect service account permissions."
+      : "Shipment write was not confirmed by Firestore. Refresh Active Loads before retrying.",
+      status === "403" || status === "401" ? "firestore_write_denied" : "firestore_write_failed", 503);
+  }
+  console.info("HaulDirect shipment Firestore write confirmed", {collection: LOADS});
   const leadId = text(body, "leadId", 100);
   if (leadId) await setLeadStatus(account, leadId, "booked");
 }

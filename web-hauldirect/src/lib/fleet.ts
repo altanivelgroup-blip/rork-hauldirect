@@ -85,7 +85,8 @@ export type FleetLoad = {
   delivery: Signoff;
 };
 
-export type FleetDriver = { id: string; name: string };
+// The server returns active drivers only; older snapshots omit the explicit flag.
+export type FleetDriver = { id: string; name: string; active?: boolean };
 
 export type FleetKpis = {
   activeLoads: number;

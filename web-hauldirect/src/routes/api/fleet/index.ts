@@ -30,8 +30,14 @@ export const Route = createFileRoute("/api/fleet/")({
             if (body.action === "confirm") return noStoreJson(await confirmQuickEvidence(auth.account, auth.user, body));
             return noStoreJson(await createQuickEvidence(auth.account, auth.user, body), 201);
           }
+          if (body.action === "createLoad") console.info("HaulDirect shipment submission received");
           await fleetAction(auth.account, auth.user, body, origin);
-          return noStoreJson(await snapshot(auth.account, auth.user, origin));
+          try {
+            return noStoreJson(await snapshot(auth.account, auth.user, origin));
+          } catch (error) {
+            if (body.action === "createLoad") throw new DispatchError("Shipment saved to Firestore, but the dashboard could not refresh. Return to Active Loads; do not submit again.", "shipment_saved_refresh_failed",503);
+            throw error;
+          }
         } catch (error) {
           const response = dispatchResponse(error);
           // Record the class of a rejected write without logging request bodies,
