@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
 import { freightSummary } from "@/lib/shipment-creation";
 import { DispatchOverview } from "@/components/hd/tracking/dispatch-overview";
-import { OwnerAlerts, OwnerAnalytics, OwnerDocuments, OwnerInvoices, ActiveRequestLoads } from "@/components/hd/fleet/owner-insights";
+import { OwnerAlerts, OwnerAnalytics, OwnerDocuments, OwnerInvoices, ActiveRequestLoads, CompletedRequestLoads } from "@/components/hd/fleet/owner-insights";
 import { TrackingCenter } from "@/components/hd/tracking/center";
 import { MessageCenter } from "@/components/hd/tracking/messages";
 import { MaintenanceWorkspace } from "@/components/hd/fleet/maintenance";
@@ -226,7 +226,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
           {error && view !== "dispatch" && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 p-3 text-sm">{error}</p>}
           {!draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
           {view === "home" && <WorkspaceHome data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
-          {(view === "transports" || view === "delivered") && <WorkspaceTransports key={`${view}:${transportRevision}`} initialFilter={view === "delivered" ? "completed" : "active"} extra={owner ? <ActiveRequestLoads user={user} lang={lang} onTrack={key => { setTrackingFocus(key); setView("tracking"); }} /> : undefined} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
+          {(view === "transports" || view === "delivered") && <WorkspaceTransports key={`${view}:${transportRevision}`} initialFilter={view === "delivered" ? "completed" : "active"} extra={owner && view === "transports" ? <ActiveRequestLoads user={user} lang={lang} onTrack={key => { setTrackingFocus(key); setView("tracking"); }} /> : undefined} completedExtra={owner ? <CompletedRequestLoads user={user} lang={lang} /> : undefined} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
           {owner && view === "documents" && <OwnerDocuments data={data} user={user} lang={lang} onEvidence={openEvidence} />}
           {owner && view === "analytics" && <OwnerAnalytics data={data} lang={lang} />}
           {owner && view === "notifications" && <OwnerAlerts data={data} user={user} lang={lang} onView={setView} />}
