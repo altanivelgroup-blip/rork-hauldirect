@@ -297,7 +297,7 @@ export function UnitForm({
   );
 }
 
-async function jpeg(file: File): Promise<Blob> {
+export async function jpeg(file: File): Promise<Blob> {
   let image: ImageBitmap | HTMLImageElement;
   let previewUrl = "";
   try {
@@ -362,7 +362,7 @@ function PrivateImage({ user, loadId, fileKey, alt, className, lang, quickEviden
 }
 
 export function SignoffSection({
-  user, load, phase, t, lang, onSnapshot, onQuickUpload,
+  user, load, phase, t, lang, onSnapshot, onQuickUpload, quickConfirmation,
 }: {
   user: User;
   load: Pick<FleetLoad,"id"|"status"|"pickup"|"delivery">;
@@ -371,13 +371,14 @@ export function SignoffSection({
   lang: Lang;
   onSnapshot?: (next: FleetSnapshot) => void;
   onQuickUpload?: (form: FormData) => Promise<void>;
+  quickConfirmation?: { confirmedAt: string; onConfirm: () => Promise<void> };
 }) {
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const data = load[phase];
   const locked = phase === "delivery" && deliveryEvidenceLocked(load.status);
   const complete = phaseComplete(data);
   const signed = signatureRecorded(data);
-  const canAddPhoto = !locked && canAddEvidencePhoto(data);
+  const canAddPhoto = !locked && canAddEvidencePhoto(data) && !quickConfirmation?.confirmedAt;
   const supplemental = Boolean(data.signedAt && !data.photos.length && signed);
   const remaining = supplemental ? 1 : MAX_PHASE_PHOTOS - data.photos.length;
   const signerLabel = phase === "pickup" ? w("Pickup shipper / dealer name", "Nombre del embarcador / concesionario") : w("Delivery receiver name", "Nombre de quien recibe");
@@ -469,6 +470,7 @@ export function SignoffSection({
 
   function sign() {
     const canvas = pad.current;
+    if (quickConfirmation && !quickConfirmation.confirmedAt) { setError(w("Confirm photo evidence before signing.","Confirma las fotos antes de firmar.")); return; }
     if (!data.photos.length || locked || data.signedAt) {
       setError(w("Save at least one photo before signing.", "Guarda al menos una foto antes de firmar."));
       return;
@@ -521,7 +523,13 @@ export function SignoffSection({
                 onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; choosePhotos(files); }} />
             </label>
           </div>}
-          <div className="mt-5 border-t border-hd-gold/20 pt-4">
+          {quickConfirmation && !quickConfirmation.confirmedAt && !data.signedAt ? (
+            <div className="mt-5 space-y-3 border-t border-hd-gold/20 pt-4">
+              <p className="text-sm text-[#C7CCD3]">{w("Review all photos. Confirm when the evidence is complete; this seals the photo set and opens the customer signature.","Revisa todas las fotos. Confirma cuando la evidencia esté completa; esto sella las fotos y abre la firma del cliente.")}</p>
+              <GoldButton type="button" disabled={!data.photos.length} loading={busy} onClick={()=>void run(async()=>{await quickConfirmation.onConfirm();setProgress(w("Evidence confirmed. Signature unlocked.","Evidencia confirmada. Firma habilitada."));})}>{w("Confirm evidence complete","Confirmar evidencia completa")}</GoldButton>
+            </div>
+          ) : (<div className="mt-5 border-t border-hd-gold/20 pt-4">
+            {quickConfirmation?.confirmedAt && <p className="mb-2 text-sm text-emerald-300">{w("Photo evidence confirmed","Evidencia fotográfica confirmada")}</p>}
             <h4 className="font-semibold text-hd-gold-hi">{signatureLabel}</h4>
             {data.signedAt ? (
               <div className="mt-3">
@@ -542,7 +550,7 @@ export function SignoffSection({
                 </div>
               </div>
             )}
-          </div>
+          </div>)}
         </>
       )}
       {progress && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-[#C7CCD3]">{busy && <Loader2 className="size-4 animate-spin" />}{progress}</p>}

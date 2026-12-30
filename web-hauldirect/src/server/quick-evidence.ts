@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { emptySignoff } from "@/lib/fleet";
 import type { Phase, Signoff } from "@/lib/fleet";
-import { QUICK_EVIDENCE_COLLECTION as COLLECTION, QUICK_EVIDENCE_KIND, canAccessQuickEvidence, evidenceStatus, evidenceWriteError } from "@/lib/quick-evidence";
+import { QUICK_EVIDENCE_COLLECTION as COLLECTION, QUICK_EVIDENCE_KIND, canAccessQuickEvidence, evidenceStatus, evidenceConfirmationError, confirmedEvidenceWriteError, quickEvidenceDescription } from "@/lib/quick-evidence";
 import type { QuickEvidenceRecord, QuickEvidenceSnapshot } from "@/lib/quick-evidence";
 import { DispatchError } from "@/server/dispatch";
 import type { FleetUser } from "@/server/fleet";
@@ -36,7 +36,7 @@ function record(doc: FsDoc): QuickEvidenceRecord {
   return {id:doc.id,reference:str(doc,"reference"),cargoKind:str(doc,"cargoKind")==="freight"?"freight":"auto",
     description:str(doc,"description"),customer:str(doc,"customer"),vin:str(doc,"vin"),pickupLocation:str(doc,"pickupLocation"),
     deliveryLocation:str(doc,"deliveryLocation"),driverId:str(doc,"driverId"),createdAt:str(doc,"createdAt"),
-    status:evidenceStatus(all),pickup:all.pickup,delivery:all.delivery};
+    status:evidenceStatus(all),pickup:all.pickup,delivery:all.delivery,pickupConfirmedAt:str(doc,"pickupConfirmedAt"),deliveryConfirmedAt:str(doc,"deliveryConfirmedAt")};
 }
 export async function quickEvidenceSnapshot(account: Account,user: FleetUser): Promise<QuickEvidenceSnapshot> {
   const docs = user.role==="owner" ? await fsQueryEqual(account,COLLECTION,"recordKind",QUICK_EVIDENCE_KIND,200)
@@ -47,8 +47,7 @@ export async function quickEvidenceSnapshot(account: Account,user: FleetUser): P
 export async function createQuickEvidence(account: Account,user: FleetUser,body: Record<string,unknown>): Promise<QuickEvidenceRecord> {
   const cargoKind = body.cargoKind;
   if(cargoKind!=="auto" && cargoKind!=="freight") throw invalid("Choose Auto or Freight.");
-  const description=field(body,"description",200);
-  if(!description) throw invalid("Enter a short cargo description.");
+  const description=quickEvidenceDescription(cargoKind,field(body,"description",200));
   const vin=cargoKind==="auto"?field(body,"vin",17).toUpperCase():"";
   if(vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) throw invalid("Enter a valid VIN or leave it blank.");
   const nonce=field(body,"clientRequestId",80);
@@ -65,6 +64,19 @@ export async function createQuickEvidence(account: Account,user: FleetUser,body:
   });
   return record(access(await fsGet(account,COLLECTION,id),user));
 }
+export async function confirmQuickEvidence(account:Account,user:FleetUser,body:Record<string,unknown>):Promise<QuickEvidenceRecord>{
+  const id=field(body,"id",100),phase=body.phase;
+  if(!validId(id))throw missing();
+  if(phase!=="pickup"&&phase!=="delivery")throw invalid("Choose an evidence phase.");
+  await withTx(account,async tx=>{
+    const doc=access(await tx.get(COLLECTION,id),user),all=allSignoffs(doc);
+    if(str(doc,phase+"ConfirmedAt"))return;
+    const error=evidenceConfirmationError(all,phase);
+    if(error)throw new DispatchError(error,"evidence_locked",409);
+    tx.patch(COLLECTION,id,{[phase+"ConfirmedAt"]:new Date().toISOString(),[phase+"ConfirmedBy"]:user.email},doc.updateTime);
+  });
+  return record(access(await fsGet(account,COLLECTION,id),user));
+}
 export async function saveQuickEvidenceFile(account:Account,user:FleetUser,input:{id:string;phase:Phase;kind:"photo"|"signature";signerName:string;file:File}):Promise<QuickEvidenceRecord>{
   const {id,phase,kind,file}=input;
   if(!validId(id)) throw missing();
@@ -74,7 +86,7 @@ export async function saveQuickEvidenceFile(account:Account,user:FleetUser,input
   if(kind==="signature" && name.length<2) throw invalid("Enter the signer's name.");
   const bytes=await file.arrayBuffer(), head=new Uint8Array(bytes,0,Math.min(bytes.byteLength,8));
   if(kind==="photo" ? !(head[0]===255&&head[1]===216&&head[2]===255) : ![137,80,78,71,13,10,26,10].every((b,i)=>head[i]===b)) throw invalid("Invalid image data.");
-  const guard=(doc:FsDoc)=>{const all=allSignoffs(doc);const error=evidenceWriteError(all,phase,kind);if(error)throw new DispatchError(error,"evidence_locked",409);return all;};
+  const guard=(doc:FsDoc)=>{const all=allSignoffs(doc);const error=confirmedEvidenceWriteError(all,phase,kind,str(doc,phase+"ConfirmedAt"));if(error)throw new DispatchError(error,"evidence_locked",409);return all;};
   guard(access(await fsGet(account,COLLECTION,id),user));
   const fileId=crypto.randomUUID(),key="quickEvidence/"+id+"/"+phase+"/"+fileId+(kind==="photo"?".jpg":".png");
   await putFile(key,bytes,file.type);

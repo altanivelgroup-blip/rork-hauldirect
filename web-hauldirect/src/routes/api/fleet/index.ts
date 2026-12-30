@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { readJson } from "@/server/api-input";
 import { DispatchError, dispatchResponse } from "@/server/dispatch";
 import { authorizeFleet, fleetAction, snapshot } from "@/server/fleet";
-import { createQuickEvidence, quickEvidenceSnapshot } from "@/server/quick-evidence";
+import { confirmQuickEvidence, createQuickEvidence, quickEvidenceSnapshot } from "@/server/quick-evidence";
 import { noStoreJson } from "@/server/operator-auth";
 
 // GET: the signed-in person's dashboard. POST: one action, then the fresh dashboard.
@@ -26,7 +26,10 @@ export const Route = createFileRoute("/api/fleet/")({
           if (!auth.ok) return auth.response;
           const origin = new URL(request.url).origin;
           const body = await readJson(request);
-          if (new URL(request.url).searchParams.get("quickEvidence") === "1") return noStoreJson(await createQuickEvidence(auth.account, auth.user, body), 201);
+          if (new URL(request.url).searchParams.get("quickEvidence") === "1") {
+            if (body.action === "confirm") return noStoreJson(await confirmQuickEvidence(auth.account, auth.user, body));
+            return noStoreJson(await createQuickEvidence(auth.account, auth.user, body), 201);
+          }
           await fleetAction(auth.account, auth.user, body, origin);
           return noStoreJson(await snapshot(auth.account, auth.user, origin));
         } catch (error) {
