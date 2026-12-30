@@ -115,3 +115,17 @@ No real fixture is created automatically.
   then empty/assigned/reassigned cases with designated synthetic fixtures only.
 - Phase 4 evidence/PDF and Phase 5 message/GPS adapters are not implemented
   here. Keep operational writes disabled, and verify them before an APK build.
+
+### Approved synthetic fixture preparation
+The one-shot owner-run script `../tools/create-hauldirect-test-shipment.py`
+uses the signed-in Google Cloud CLI account (not a Firebase private key). It
+pins `hauldirect-16e5a`, checks the exact active designated driver profile,
+then uses Firestore createDocument for exactly
+`fleetLoads/test-hd-driver-robert-001`. It never replaces an existing ID.
+The fixture is marked TEST/dispatch-preview, zero revenue, no invoice,
+no actual pickup/delivery or customer contacts, and autoSend false. No other
+collection/document is written. Run with the exact approved test identities
+and `--apply` only from the owner's authenticated environment; without
+`--apply` the script is a dry run. Verify the reported fixture in Firestore
+and set the assignment allowlist to its exact ID only. Do not attach it to a
+real truck or run existing production billing actions.
