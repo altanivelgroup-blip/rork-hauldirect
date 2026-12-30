@@ -1,6 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, LayoutDashboard, Loader2, LogOut, Truck, Users } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { WorkspaceNav } from "@/components/hd/fleet/workspace";
+import type { OperatorSection } from "@/components/hd/fleet/workspace";
+import type { Lang } from "@/lib/fleet-i18n";
 import type { ReactNode } from "react";
 
 import { AppearanceButton, AppearanceProvider } from "@/components/hd/appearance";
@@ -39,10 +42,12 @@ export function OperatorBar({
   email,
   onSignOut,
   active,
+  compact = false,
 }: {
   email: string;
   onSignOut: () => void;
-  active: "requests" | "schedule" | "drivers";
+  active: OperatorSection;
+  compact?: boolean;
 }) {
   const links = [
     { id: "requests" as const, to: "/operator" as const, label: "Requests", icon: Truck },
@@ -52,10 +57,10 @@ export function OperatorBar({
   ];
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 py-2">
-      <Link to="/" aria-label="HaulDirect request form">
+      <Link to={compact ? "/dashboard" : "/"} aria-label={compact ? "HaulDirect Dispatch" : "HaulDirect request form"}>
         <Wordmark size="sm" />
       </Link>
-      <nav className="order-3 flex w-full items-center gap-1 rounded-full border border-hd-gold/25 bg-[#141A24] p-1 sm:order-none sm:w-auto">
+      {!compact && <nav className="order-3 flex w-full items-center gap-1 rounded-full border border-hd-gold/25 bg-[#141A24] p-1 sm:order-none sm:w-auto">
         {links.map((link) => {
           const Icon = link.icon;
           const on = link.id === active;
@@ -72,7 +77,7 @@ export function OperatorBar({
             </Link>
           );
         })}
-      </nav>
+      </nav>}
       <div className="flex items-center gap-2">
         <AppearanceButton />
         <span className="hidden max-w-[180px] truncate text-[13px] text-[#F4F1EA]/55 lg:block">{email}</span>
@@ -87,4 +92,20 @@ export function OperatorBar({
       </div>
     </header>
   );
+}
+
+export function OperatorWorkspace({ email, onSignOut, active, children }: { email: string; onSignOut: () => void; active: OperatorSection; children: ReactNode }) {
+  const [lang, setLang] = useState<Lang>("en");
+  useEffect(() => {
+    const saved = localStorage.getItem("hd.lang");
+    setLang(saved === "es" || (!saved && navigator.language.startsWith("es")) ? "es" : "en");
+  }, []);
+  return <div className="relative mx-auto w-full max-w-[1600px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+    <OperatorBar email={email} active={active} onSignOut={onSignOut} compact />
+    <Link to="/dashboard" search={{ create: true }} className="bg-gold mt-3 flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-bold text-[#0A0C10] sm:hidden">{lang === "es" ? "Crear envío / carga" : "Create Shipment / Load"}</Link>
+    <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-5">
+      <WorkspaceNav view={active} owner lang={lang} />
+      <main className="min-w-0">{children}</main>
+    </div>
+  </div>;
 }

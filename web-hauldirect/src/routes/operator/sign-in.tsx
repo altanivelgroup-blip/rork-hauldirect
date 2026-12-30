@@ -27,7 +27,7 @@ function OperatorSignInPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (session.status === "operator") void navigate({ to: "/operator", replace: true });
+    if (session.status === "operator") void navigate({ to: "/dashboard", replace: true });
   }, [session.status, navigate]);
 
   if (!config.firebase) {

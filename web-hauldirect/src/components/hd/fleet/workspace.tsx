@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2, Wrench, Radio } from "lucide-react";
+import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2, Wrench, Radio, Users, Inbox } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -15,6 +15,7 @@ import type { TransportDraft } from "@/lib/transport-workspace";
 import { cn } from "@/lib/utils";
 
 export type WorkspaceView = "home" | "transports" | "dispatch" | "tracking" | "maintenance" | "messages" | "directory" | "profile";
+export type OperatorSection = "requests" | "schedule" | "drivers";
 export { workspaceLabel } from "@/lib/transport-workspace";
 const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-hd-gold/40 px-4 text-sm font-semibold text-hd-gold-hi active:scale-[.98]";
 const tabs = [
@@ -28,33 +29,59 @@ const tabs = [
   { key: "profile", icon: UserRound, en: "Profile", es: "Perfil" },
 ] as const;
 
-export function WorkspaceNav({ view, onView, onNew, owner, lang, requests }: { view: WorkspaceView; onView: (v: WorkspaceView) => void; onNew: () => void; owner: boolean; lang: Lang; requests: number }) {
+const operatorTabs = [
+  { key: "requests", icon: Inbox, en: "Requests", es: "Solicitudes", to: "/operator" },
+  { key: "schedule", icon: CalendarDays, en: "Schedule", es: "Agenda", to: "/operator/schedule" },
+  { key: "drivers", icon: Users, en: "Drivers", es: "Conductores", to: "/operator/drivers" },
+] as const;
+type NavTab = typeof tabs[number] | typeof operatorTabs[number];
+export function parseWorkspaceView(value: unknown): WorkspaceView | undefined {
+  return tabs.find(tab => tab.key === value)?.key;
+}
+const ownerGroups = [
+  { en: "Operations", es: "Operaciones", keys: ["dispatch", "transports", "requests", "schedule", "tracking", "messages"] },
+  { en: "Fleet", es: "Flota", keys: ["drivers", "maintenance", "directory"] },
+  { en: "Account", es: "Cuenta", keys: ["home", "profile"] },
+] as const;
+const allTabs: readonly NavTab[] = [...tabs, ...operatorTabs];
+
+export function WorkspaceNav({ view, onView, onNew, owner, lang, requests = 0 }: { view: WorkspaceView | OperatorSection; onView?: (v: WorkspaceView) => void; onNew?: () => void; owner: boolean; lang: Lang; requests?: number }) {
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
-  const links = tabs.filter((tab) => owner || (tab.key !== "directory" && tab.key !== "maintenance"));
-  function tabButton(tab: typeof tabs[number], mode: "sidebar" | "tablet" | "mobile") {
+  const groups = owner ? ownerGroups.map(group => ({ label: group[lang], items: group.keys.map(key => allTabs.find(tab => tab.key === key)!) })) : [
+    { label: "", items: tabs.filter(tab => tab.key !== "directory" && tab.key !== "maintenance") },
+  ];
+  const links = groups.flatMap(group => group.items);
+  function tabButton(tab: NavTab, mode: "sidebar" | "tablet" | "mobile") {
     const mobile = mode === "mobile";
     const selected = view === tab.key;
-    return <button key={tab.key} type="button" aria-current={selected ? "page" : undefined} aria-label={tab[lang]} onClick={() => onView(tab.key)}
-      className={cn("relative flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-hd-gold",
-        mode === "sidebar" ? "w-full justify-start border-l-2 text-left" : "justify-center",
-        mobile && "min-w-0 flex-1 flex-col gap-1 px-0.5 text-[10px] leading-tight",
-        selected ? "border-hd-gold bg-hd-gold/15 text-hd-gold-hi" : "border-transparent text-[#C7CCD3] hover:bg-white/5")}>
-      <tab.icon className={cn("shrink-0", mobile ? "size-[19px]" : "size-5")} />
+    const className = cn("relative flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-hd-gold",
+      mode === "sidebar" ? "w-full justify-start border-l-2 text-left" : "justify-center",
+      mobile && (owner ? "min-w-[70px] shrink-0 flex-col gap-1 px-2 text-[10px] leading-tight" : "min-w-0 flex-1 flex-col gap-1 px-0.5 text-[10px] leading-tight"),
+      selected ? "border-hd-gold bg-hd-gold/15 text-hd-gold-hi" : "border-transparent text-[#C7CCD3] hover:bg-white/5");
+    const content = <><tab.icon className={cn("shrink-0", mobile ? "size-[19px]" : "size-5")} />
       <span className={cn(mobile && "max-w-full break-words text-center")}>{tab[lang]}</span>
-      {tab.key === "messages" && requests > 0 && <span className={cn("rounded-full bg-hd-gold/20 px-1.5 text-hd-gold-hi", mode === "sidebar" && "ml-auto", mobile && "absolute right-0 top-0 text-[9px]")}>{requests}</span>}
-    </button>;
+      {tab.key === "messages" && requests > 0 && <span className={cn("rounded-full bg-hd-gold/20 px-1.5 text-hd-gold-hi", mode === "sidebar" && "ml-auto", mobile && "absolute right-0 top-0 text-[9px]")}>{requests}</span>}</>;
+    const current = selected ? "page" as const : undefined;
+    if ("to" in tab) return <Link key={tab.key} to={tab.to} aria-current={current} aria-label={tab[lang]} className={className}>{content}</Link>;
+    if (!onView) return <Link key={tab.key} to="/dashboard" search={{ view: tab.key }} aria-current={current} aria-label={tab[lang]} className={className}>{content}</Link>;
+    return <button key={tab.key} type="button" aria-current={current} aria-label={tab[lang]} onClick={() => onView(tab.key)} className={className}>{content}</button>;
   }
-  const newButton = <button className="bg-gold flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold leading-tight text-[#0A0C10]" onClick={onNew} type="button"><Plus className="size-5 shrink-0" />{w("Create Shipment / Load", "Crear envío / carga")}</button>;
+  const newClass = "bg-gold flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold leading-tight text-[#0A0C10]";
+  const newContent = <><Plus className="size-5 shrink-0" />{w("Create Shipment / Load", "Crear envío / carga")}</>;
+  const newButton = onNew ? <button className={newClass} onClick={onNew} type="button">{newContent}</button> : <Link to="/dashboard" search={{ create: true }} className={newClass}>{newContent}</Link>;
   return <>
-    <nav aria-label={w("Workspace navigation", "Navegación")} className="sticky top-4 mt-5 hidden self-start flex-col gap-1 rounded-2xl border border-hd-gold/25 bg-[#141A24] p-3 lg:flex">
-      {owner && <div className="mb-3 [&>button]:w-full">{newButton}</div>}
-      {links.map(tab => tabButton(tab, "sidebar"))}
+    <nav aria-label={w("Workspace navigation", "Navegación")} className="sticky top-4 mt-5 hidden max-h-[calc(100dvh-2rem)] self-start flex-col gap-1 overflow-y-auto rounded-2xl border border-hd-gold/25 bg-[#141A24] p-3 lg:flex">
+      {owner && <div className="mb-2 [&>*]:w-full">{newButton}</div>}
+      {groups.map(group => <div key={group.label || "main"} className="flex flex-col gap-1">
+        {group.label && <p className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wider text-[#C7CCD3]/65">{group.label}</p>}
+        {group.items.map(tab => tabButton(tab, "sidebar"))}
+      </div>)}
     </nav>
     <nav aria-label={w("Workspace navigation", "Navegación")} className="mt-5 hidden flex-wrap items-center gap-1 rounded-xl border border-hd-gold/25 bg-[#141A24] p-1.5 sm:flex lg:hidden">
+      {owner && <div className="mr-2">{newButton}</div>}
       {links.map(tab => tabButton(tab, "tablet"))}
-      {owner && <div className="ml-auto">{newButton}</div>}
     </nav>
-    <nav aria-label={w("Mobile navigation", "Navegación móvil")} className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-0.5 border-t border-hd-gold/30 bg-[#10151F]/95 px-1 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
+    <nav aria-label={w("Mobile navigation", "Navegación móvil")} className={cn("fixed inset-x-0 bottom-0 z-30 flex gap-0.5 border-t border-hd-gold/30 bg-[#10151F]/95 px-1 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden", owner ? "justify-start overflow-x-auto" : "justify-around")}>
       {links.map(tab => tabButton(tab, "mobile"))}
     </nav>
   </>;

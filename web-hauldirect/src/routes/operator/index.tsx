@@ -22,7 +22,7 @@ import { toast } from "sonner";
 
 import { AppearanceProvider } from "@/components/hd/appearance";
 import { Badge, Card } from "@/components/hd/brand";
-import { OperatorBar } from "@/components/hd/operator-chrome";
+import { OperatorWorkspace } from "@/components/hd/operator-chrome";
 import {
   ApiError,
   NotConnected,
@@ -175,8 +175,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
   const loading = query.isPending;
 
   return (
-    <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-      <OperatorBar email={email} active="requests" onSignOut={() => void signOut()} />
+    <OperatorWorkspace email={email} active="requests" onSignOut={() => void signOut()}>
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -211,7 +210,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
         <Stat label="Pickups ≤ 7 days" value={pickupsSoon} loading={loading} />
       </div>
 
-      <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#0A0C10]/85 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#0A0C10]/85 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-hd-gold" />
           <input
@@ -291,7 +290,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
           ))}
         </ul>
       )}
-    </div>
+    </OperatorWorkspace>
   );
 }
 

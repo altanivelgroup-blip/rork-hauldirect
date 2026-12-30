@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Badge, GoldButton } from "@/components/hd/brand";
 import { QrMark } from "@/components/hd/qr-mark";
 import { Field, TextInput } from "@/components/hd/fields";
-import { OperatorBar, OperatorGate } from "@/components/hd/operator-chrome";
+import { OperatorWorkspace, OperatorGate } from "@/components/hd/operator-chrome";
 import { operatorFetch } from "@/components/hd/operator-shell";
 import { getPublicConfig } from "@/lib/config.functions";
 import type { DriverProfile } from "@/lib/haul";
@@ -75,8 +75,7 @@ function JobDesk({ user, email, auth, id }: { user: User; email: string; auth: i
   });
   const job = query.data?.job;
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-      <OperatorBar email={email} active="schedule" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))} />
+    <OperatorWorkspace email={email} active="schedule" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))}>
       <Link to="/operator/schedule" className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-hd-gold-hi">
         <ArrowLeft className="size-4" /> Schedule
       </Link>
@@ -132,7 +131,7 @@ function JobDesk({ user, email, auth, id }: { user: User; email: string; auth: i
           <DispatchPanel user={user} job={job} drivers={drivers.data?.drivers ?? []} onChange={() => void query.refetch()} />
         </div>
       )}
-    </div>
+    </OperatorWorkspace>
   );
 }
 
