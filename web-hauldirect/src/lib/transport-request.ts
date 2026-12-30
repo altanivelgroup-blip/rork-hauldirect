@@ -67,6 +67,7 @@ export type TransportRequestRecord = {
   id: string;
   reference: string;
   status: string;
+  jobStatus?: string;
   vehicleYear: number;
   vehicleMake: string;
   vehicleModel: string;

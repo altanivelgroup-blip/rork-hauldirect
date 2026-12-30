@@ -57,7 +57,7 @@ export function OperatorBar({
   ];
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 py-2">
-      <Link to={compact ? "/dashboard" : "/"} aria-label={compact ? "HaulDirect Dispatch" : "HaulDirect request form"}>
+      <Link to={compact ? "/dashboard" : "/"} className={compact ? "lg:hidden" : undefined} aria-label={compact ? "HaulDirect Dispatch" : "HaulDirect request form"}>
         <Wordmark size="sm" />
       </Link>
       {!compact && <nav className="order-3 flex w-full items-center gap-1 rounded-full border border-hd-gold/25 bg-[#141A24] p-1 sm:order-none sm:w-auto">
@@ -78,7 +78,7 @@ export function OperatorBar({
           );
         })}
       </nav>}
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2">
         <AppearanceButton />
         <span className="hidden max-w-[180px] truncate text-[13px] text-[#F4F1EA]/55 lg:block">{email}</span>
         <button
@@ -100,11 +100,10 @@ export function OperatorWorkspace({ email, onSignOut, active, children }: { emai
     const saved = localStorage.getItem("hd.lang");
     setLang(saved === "es" || (!saved && navigator.language.startsWith("es")) ? "es" : "en");
   }, []);
-  return <div className="relative mx-auto w-full max-w-[1600px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
-    <OperatorBar email={email} active={active} onSignOut={onSignOut} compact />
-    <Link to="/dashboard" search={{ create: true }} className="bg-gold mt-3 flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-bold text-[#0A0C10] sm:hidden">{lang === "es" ? "Crear envío / carga" : "Create Shipment / Load"}</Link>
-    <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-5">
-      <WorkspaceNav view={active} owner lang={lang} />
+  return <div className="relative min-h-dvh lg:h-dvh lg:overflow-hidden lg:grid lg:grid-cols-[252px_minmax(0,1fr)] lg:items-start">
+    <WorkspaceNav view={active} owner lang={lang} name={email.split("@")[0]} onSignOut={onSignOut} />
+    <div className="min-w-0 px-4 pb-16 pt-4 sm:px-6 lg:h-dvh lg:overflow-y-auto">
+      <OperatorBar email={email} active={active} onSignOut={onSignOut} compact />
       <main className="min-w-0">{children}</main>
     </div>
   </div>;

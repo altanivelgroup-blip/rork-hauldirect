@@ -225,6 +225,8 @@ export async function listTransportRequests(account: ServiceAccount, limit = 200
         id: row.document!.name.split("/").pop() ?? "",
         reference: s("reference"),
         status: s("status") || "new",
+        // Existing job lifecycle is safe to expose to the already authorized operator list.
+        jobStatus: s("jobStatus") || undefined,
         vehicleYear: n("vehicleYear"),
         vehicleMake: s("vehicleMake"),
         vehicleModel: s("vehicleModel"),
