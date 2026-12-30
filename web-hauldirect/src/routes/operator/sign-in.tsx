@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CircleAlert, FlaskConical, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -50,14 +50,6 @@ function OperatorSignInPage() {
           </div>
         ) : (
           <SignInForm session={session} config={config} onRetry={retry} />
-        )}
-        {(session.status === "signed-out" || session.status === "not-operator" || session.status === "error") && (
-          <Link
-            to="/driver/sign-in"
-            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full border border-hd-gold/50 px-5 text-[15px] font-semibold text-hd-gold-hi transition-colors hover:border-hd-gold-hi"
-          >
-            Driver Sign In
-          </Link>
         )}
       </AuthShell>
     </OperatorBackdrop>

@@ -100,7 +100,7 @@ function Hero() {
             to="/operator/sign-in"
             className="animate-rise flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#C9A24B]/50 bg-[#0A0C10]/60 px-3.5 text-[13px] font-semibold text-[#E8C979] backdrop-blur-md transition-transform hover:border-[#E8C979] active:scale-95 sm:px-4 sm:text-[14px]"
           >
-            <KeyRound className="size-4" aria-hidden /> Operator Sign In
+            <KeyRound className="size-4" aria-hidden /> Sign In
           </Link>
         </div>
         <div className="mt-auto pb-28 lg:pb-4">
