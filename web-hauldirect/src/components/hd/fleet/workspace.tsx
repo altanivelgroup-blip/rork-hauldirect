@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2, Wrench } from "lucide-react";
+import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2, Wrench, Radio } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -14,13 +14,14 @@ import { directoryOf, vehicleLabel, workspaceLabel } from "@/lib/transport-works
 import type { TransportDraft } from "@/lib/transport-workspace";
 import { cn } from "@/lib/utils";
 
-export type WorkspaceView = "home" | "transports" | "dispatch" | "maintenance" | "messages" | "directory" | "profile";
+export type WorkspaceView = "home" | "transports" | "dispatch" | "tracking" | "maintenance" | "messages" | "directory" | "profile";
 export { workspaceLabel } from "@/lib/transport-workspace";
 const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-hd-gold/40 px-4 text-sm font-semibold text-hd-gold-hi active:scale-[.98]";
 const tabs = [
   { key: "home", icon: Home, en: "Home", es: "Inicio" },
   { key: "transports", icon: Layers, en: "Transports", es: "Transportes" },
   { key: "dispatch", icon: Truck, en: "Dispatch", es: "Despacho" },
+  { key: "tracking", icon: Radio, en: "Tracking", es: "Seguimiento" },
   { key: "maintenance", icon: Wrench, en: "Maintenance", es: "Mantenimiento" },
   { key: "messages", icon: MessageSquare, en: "Messages", es: "Mensajes" },
   { key: "directory", icon: ContactRound, en: "Directory", es: "Directorio" },
@@ -29,7 +30,7 @@ const tabs = [
 
 export function WorkspaceNav({ view, onView, onNew, owner, lang, requests }: { view: WorkspaceView; onView: (v: WorkspaceView) => void; onNew: () => void; owner: boolean; lang: Lang; requests: number }) {
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
-  const links = tabs.filter((tab) => owner || (tab.key !== "messages" && tab.key !== "directory" && tab.key !== "maintenance"));
+  const links = tabs.filter((tab) => owner || (tab.key !== "directory" && tab.key !== "maintenance"));
   function tabButton(tab: typeof tabs[number], mode: "sidebar" | "tablet" | "mobile") {
     const mobile = mode === "mobile";
     const selected = view === tab.key;
