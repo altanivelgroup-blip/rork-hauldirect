@@ -1,5 +1,5 @@
 import type { User } from "firebase/auth";
-import { Camera, Check, Loader2, ScanLine } from "lucide-react";
+import { Camera, Check, Loader2, ScanLine, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
@@ -17,6 +17,8 @@ import { isoDate } from "@/lib/transport-request";
 import { VinScan } from "@/components/hd/vin-scan";
 import type { TransportDraft } from "@/lib/transport-workspace";
 import { workspaceLabel } from "@/lib/transport-workspace";
+import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, phaseComplete, signatureRecorded } from "@/lib/evidence";
+import { evidenceTitle } from "@/components/hd/fleet/evidence";
 
 export type T = (key: StringKey) => string;
 export const translator = (lang: Lang): T => (key) => translate(lang, key);
@@ -91,6 +93,7 @@ export function LoadForm({
     draft?.contact ?? contactValues(lead && { name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false }),
   );
   const [scanning, setScanning] = useState(false);
+  const [showTruckSetup, setShowTruckSetup] = useState(false);
   const draftMarker = useRef(JSON.stringify([v, contact]));
   const [hasDraft, setHasDraft] = useState(Boolean(draft));
   useEffect(() => {
@@ -171,6 +174,15 @@ export function LoadForm({
   );
 
   return (
+    <>
+    {trucks.length === 0 && (
+      <section className="mb-4 rounded-xl border border-hd-gold/40 bg-[#141A24] p-3">
+        <p className="text-sm font-semibold">{w("Start your shipment now", "Empieza tu envío ahora")}</p>
+        <p className="mt-1 text-xs text-[#C7CCD3]">{w("Fill in shipment details below. Add a truck before dispatching; you do not need a trailer or a separate driver account.", "Completa los datos del envío abajo. Agrega un camión antes de despachar; no necesitas remolque ni una cuenta de conductor separada.")}</p>
+        <button type="button" className="mt-3 rounded-lg border border-hd-gold/40 px-3 py-2 text-sm font-semibold text-hd-gold-hi" onClick={() => setShowTruckSetup(value => !value)} aria-expanded={showTruckSetup}>{showTruckSetup ? w("Hide truck setup", "Ocultar configuración del camión") : t("addTruck")}</button>
+        {showTruckSetup && <div className="mt-3"><UnitForm snapshot={snapshot} kind="truck" fixedKind t={t} act={act} onDone={() => setShowTruckSetup(false)} /></div>}
+      </section>
+    )}
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       {lead && (
         <p className="rounded-[14px] border border-hd-gold/40 bg-[#141A24] px-4 py-3 text-[14px]">
@@ -254,22 +266,26 @@ export function LoadForm({
           {error}
         </p>
       )}
-      <GoldButton type="submit" loading={busy}>
-        {t("save")}
+      {trucks.length === 0 && <p className="text-sm text-[#C7CCD3]" role="status">{w("Add a truck above to dispatch this shipment. Your unfinished details can remain as a draft in this browser tab.", "Agrega un camión arriba para despachar este envío. Los datos sin terminar pueden quedar como borrador en esta pestaña.")}</p>}
+      <GoldButton type="submit" loading={busy} disabled={trucks.length === 0}>
+        {w("Create & dispatch load", "Crear y despachar carga")}
       </GoldButton>
     </form>
+    </>
   );
 }
 
 export function UnitForm({
   snapshot,
   kind: initial,
+  fixedKind = false,
   t,
   act,
   onDone,
 }: {
   snapshot: FleetSnapshot;
   kind: "truck" | "trailer";
+  fixedKind?: boolean;
   t: T;
   act: Act;
   onDone: () => void;
@@ -286,12 +302,12 @@ export function UnitForm({
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <Field id="kind" label={t("equipment")}>
+      {!fixedKind && <Field id="kind" label={t("equipment")}>
         <SelectInput id="kind" value={v.kind} onChange={(e) => set("kind", e.target.value)}>
           <option value="truck">{t("truck")}</option>
           <option value="trailer">{t("trailer")}</option>
         </SelectInput>
-      </Field>
+      </Field>}
       <Field id="unitNumber" label={t("unit")}>
         <TextInput id="unitNumber" required maxLength={20} value={v.unitNumber ?? ""} onChange={(e) => set("unitNumber", e.target.value)} />
       </Field>
@@ -314,82 +330,127 @@ export function UnitForm({
 }
 
 async function jpeg(file: File): Promise<Blob> {
-  const image = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(image.width * scale);
-  canvas.height = Math.round(image.height * scale);
-  canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Couldn't read that image."))), "image/jpeg", 0.8),
-  );
+  let image: ImageBitmap | HTMLImageElement;
+  let previewUrl = "";
+  try {
+    try {
+      image = await createImageBitmap(file);
+    } catch {
+      // Safari and some camera formats cannot be decoded with createImageBitmap.
+      previewUrl = URL.createObjectURL(file);
+      image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Could not read that photo. Choose a JPEG or PNG."));
+        img.src = previewUrl;
+      });
+    }
+    const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width;
+    const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height;
+    if (!width || !height) throw new Error("Could not read that photo.");
+    const scale = Math.min(1, 1600 / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Could not prepare the photo.");
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if ("close" in image) image.close();
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not prepare the photo."))), "image/jpeg", 0.8),
+    );
+  } finally {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }
 }
 
-function PrivateImage({ user, loadId, fileKey, alt, className }: { user: User; loadId: string; fileKey: string; alt: string; className: string }) {
+function PrivateImage({ user, loadId, fileKey, alt, className, lang }: { user: User; loadId: string; fileKey: string; alt: string; className: string; lang: Lang }) {
   const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   useEffect(() => {
     let made = "";
     let live = true;
+    setUrl("");
+    setFailed(false);
     void (async () => {
-      const res = await fetch(`/api/fleet/file?id=${loadId}&key=${encodeURIComponent(fileKey)}`, {
+      const res = await fetch(`/api/fleet/file?id=${encodeURIComponent(loadId)}&key=${encodeURIComponent(fileKey)}`, {
         headers: { authorization: `Bearer ${await user.getIdToken()}` },
       });
-      if (!res.ok || !live) return;
-      made = URL.createObjectURL(await res.blob());
-      if (live) setUrl(made);
-    })().catch((e: unknown) => console.warn("photo load failed", e));
+      if (!res.ok) throw new Error("Evidence could not be loaded.");
+      const blob = await res.blob();
+      if (!live) return;
+      made = URL.createObjectURL(blob);
+      setUrl(made);
+    })().catch(() => { if (live) setFailed(true); });
     return () => {
       live = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [user, loadId, fileKey]);
-  return url ? <img src={url} alt={alt} className={className} /> : <div className={`${className} animate-pulse bg-[#1B222E]`} />;
+  }, [user, loadId, fileKey, attempt]);
+  if (failed) return <button type="button" onClick={() => setAttempt(n => n + 1)} className={`${className} grid place-items-center bg-[#1B222E] p-1 text-xs`}>{w("Retry image", "Reintentar imagen")}</button>;
+  return url ? <img src={url} alt={alt} className={className} /> : <div className={`${className} animate-pulse bg-[#1B222E]`} role="status" aria-label={w("Loading evidence", "Cargando evidencia")} />;
 }
 
 export function SignoffSection({
-  user,
-  load,
-  phase,
-  t,
-  onSnapshot,
+  user, load, phase, t, lang, onSnapshot,
 }: {
   user: User;
   load: FleetLoad;
   phase: Phase;
   t: T;
+  lang: Lang;
   onSnapshot: (next: FleetSnapshot) => void;
 }) {
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const data = load[phase];
-  const locked = phase === "delivery" && load.status !== "in_transit" && load.status !== "delivered";
+  const locked = phase === "delivery" && deliveryEvidenceLocked(load.status);
+  const complete = phaseComplete(data);
+  const signed = signatureRecorded(data);
+  const canAddPhoto = !locked && canAddEvidencePhoto(data);
+  const supplemental = Boolean(data.signedAt && !data.photos.length && signed);
+  const remaining = supplemental ? 1 : MAX_PHASE_PHOTOS - data.photos.length;
+  const signerLabel = phase === "pickup" ? w("Pickup shipper / dealer name", "Nombre del embarcador / concesionario") : w("Delivery receiver name", "Nombre de quien recibe");
+  const signatureLabel = phase === "pickup" ? w("Pickup shipper / dealer signature", "Firma del embarcador / concesionario") : w("Delivery receiver signature", "Firma de quien recibe");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const pad = useRef<HTMLCanvasElement>(null);
   const drawn = useRef(false);
+  const inFlight = useRef(false);
 
   function point(e: React.PointerEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     return [((e.clientX - rect.left) * e.currentTarget.width) / rect.width, ((e.clientY - rect.top) * e.currentTarget.height) / rect.height] as const;
   }
   function start(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (inFlight.current) return;
     const ctx = e.currentTarget.getContext("2d");
     if (!ctx) return;
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     ctx.strokeStyle = "#0A0C10";
     ctx.lineWidth = 4;
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(...point(e));
   }
   function move(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    if (!e.currentTarget.hasPointerCapture(e.pointerId) || inFlight.current) return;
     const ctx = e.currentTarget.getContext("2d");
     ctx?.lineTo(...point(e));
     ctx?.stroke();
     drawn.current = true;
   }
+  function end(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  }
   function clear() {
-    pad.current?.getContext("2d")?.clearRect(0, 0, 600, 200);
+    const canvas = pad.current;
+    if (canvas) canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
     drawn.current = false;
   }
 
@@ -398,103 +459,123 @@ export function SignoffSection({
     form.set("id", load.id);
     form.set("phase", phase);
     form.set("kind", kind);
-    form.set("signerName", name);
+    form.set("signerName", kind === "signature" ? name.trim() : "");
     form.set("file", new File([blob], kind === "photo" ? "photo.jpg" : "signature.png", { type: blob.type }));
     onSnapshot(await operatorFetch<FleetSnapshot>(user, "/api/fleet/file", { method: "POST", body: form }));
   }
 
   async function run(work: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
+    setProgress("");
     try {
       await work();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("retry"));
+      setProgress("");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
+  function choosePhotos(files: File[]) {
+    if (!files.length || !canAddPhoto || inFlight.current) return;
+    if (files.length > remaining) {
+      setError(w(`Choose up to ${remaining} more photos.`, `Elige hasta ${remaining} fotos más.`));
+      return;
+    }
+    void run(async () => {
+      for (const [i, file] of files.entries()) {
+        setProgress(w(`Uploading photo ${i + 1} of ${files.length}…`, `Subiendo foto ${i + 1} de ${files.length}…`));
+        await upload(await jpeg(file), "photo");
+      }
+      setProgress(w("Photo evidence saved.", "Evidencia fotográfica guardada."));
+    });
+  }
+
   function sign() {
     const canvas = pad.current;
+    if (!data.photos.length || locked || data.signedAt) {
+      setError(w("Save at least one photo before signing.", "Guarda al menos una foto antes de firmar."));
+      return;
+    }
     if (!canvas || !drawn.current || name.trim().length < 2) {
       setError(t("needSignature"));
       return;
     }
-    canvas.toBlob((blob) => blob && void run(() => upload(blob, "signature")), "image/png");
+    void run(async () => {
+      setProgress(w("Saving signature…", "Guardando firma…"));
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("Could not prepare the signature.")), "image/png"));
+      await upload(blob, "signature");
+      setProgress(w("Signature saved.", "Firma guardada."));
+    });
   }
 
   return (
-    <section className="rounded-[18px] border border-hd-gold/40 bg-[#141A24] p-4">
-      <h3 className="text-[17px] font-semibold">{t(phase)}</h3>
+    <section className="rounded-[18px] border border-hd-gold/40 bg-[#141A24] p-4" aria-label={evidenceTitle(phase, lang)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-bold">{evidenceTitle(phase, lang)}</h3>
+        {complete && <span className="flex items-center gap-1 text-xs font-bold text-emerald-300"><Check className="size-4" />{w("Evidence complete", "Evidencia completa")}</span>}
+      </div>
       {locked ? (
-        <p className="mt-2 text-[14px] text-[#F4F1EA]/55">{t("deliveryLocked")}</p>
+        <p className="mt-3 rounded-lg bg-[#0A0C10]/40 p-3 text-sm text-[#C7CCD3]">{w("Complete pickup photos and signature, then mark picked up to unlock delivery evidence.", "Completa las fotos y firma de recogida y marca la carga como recogida para habilitar la evidencia de entrega.")}</p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <h4 className="font-semibold text-hd-gold-hi">{w("Photo evidence", "Evidencia fotográfica")}</h4>
+            <span className="text-xs text-[#C7CCD3]">{data.photos.length} / {MAX_PHASE_PHOTOS}</span>
+          </div>
+          {supplemental && <p className="mt-2 text-xs text-amber-300">{w("This older signed record has no photos. Add one supplemental photo; the original signature and time will be preserved.", "Este registro firmado anterior no tiene fotos. Agrega una foto adicional; se conservarán la firma y hora originales.")}</p>}
+          {!data.photos.length && !supplemental && <p className="mt-2 text-sm text-[#C7CCD3]">{w("Photograph the vehicle or cargo condition before signing (at least one photo).", "Fotografía el estado del vehículo o carga antes de firmar (al menos una foto).")}</p>}
+          {data.photos.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {data.photos.map((p, i) => (
-              <PrivateImage key={p.id} user={user} loadId={load.id} fileKey={p.key} alt={`${t(phase)} ${i + 1}`} className="aspect-square w-full rounded-[12px] object-cover" />
+              <figure key={p.id} className="min-w-0">
+                <PrivateImage user={user} loadId={load.id} fileKey={p.key} alt={`${t(phase)} ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" lang={lang} />
+                <figcaption className="mt-1 text-[10px] text-[#C7CCD3]">{p.at ? new Date(p.at).toLocaleString(lang === "es" ? "es-US" : "en-US") : ""}</figcaption>
+              </figure>
             ))}
-            {!data.signedAt && data.photos.length < 12 && (
-              <label className="grid aspect-square cursor-pointer place-items-center rounded-[12px] border border-dashed border-hd-gold/60 text-center text-[12px] font-semibold text-hd-gold-hi">
-                {busy ? <Loader2 className="size-5 animate-spin" /> : <span><Camera className="mx-auto mb-1 size-5" />{t("addPhoto")}</span>}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) void run(async () => upload(await jpeg(file), "photo"));
-                  }}
-                />
-              </label>
+          </div>}
+          {canAddPhoto && <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-gold px-3 text-sm font-bold text-[#0A0C10] has-[:disabled]:opacity-60">
+              <Camera className="size-5" /> {t("capturePhoto")}
+              <input type="file" aria-label={w("Take photo with camera", "Tomar foto con cámara")} accept="image/*" capture="environment" className="sr-only" disabled={busy}
+                onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; choosePhotos(files); }} />
+            </label>
+            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-hd-gold/40 px-3 text-sm font-semibold text-hd-gold-hi has-[:disabled]:opacity-60">
+              <Upload className="size-5" /> {w("Add photos", "Agregar fotos")}
+              <input type="file" aria-label={w("Add photos from device", "Agregar fotos del dispositivo")} accept="image/*" multiple className="sr-only" disabled={busy}
+                onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; choosePhotos(files); }} />
+            </label>
+          </div>}
+          <div className="mt-5 border-t border-hd-gold/20 pt-4">
+            <h4 className="font-semibold text-hd-gold-hi">{signatureLabel}</h4>
+            {data.signedAt ? (
+              <div className="mt-3">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-300"><Check className="size-4" />{t("signedBy")} {data.signerName} · {new Date(data.signedAt).toLocaleString(lang === "es" ? "es-US" : "en-US")}</p>
+                {data.signatureKey ? <PrivateImage user={user} loadId={load.id} fileKey={data.signatureKey} alt={signatureLabel} className="mt-2 h-24 w-full rounded-lg bg-[#F4F1EA] object-contain" lang={lang} /> : <p className="mt-2 text-xs text-amber-300">{w("Signature image is missing from this older record.", "Falta la imagen de firma en este registro anterior.")}</p>}
+              </div>
+            ) : !data.photos.length ? (
+              <p className="mt-2 rounded-lg border border-hd-gold/20 p-3 text-sm text-[#C7CCD3]">{w("Save at least one photo above to unlock the signature.", "Guarda al menos una foto arriba para habilitar la firma.")}</p>
+            ) : (
+              <div className="mt-3 flex flex-col gap-2">
+                <label className="text-sm font-semibold" htmlFor={`${phase}-signer`}>{signerLabel}</label>
+                <TextInput id={`${phase}-signer`} maxLength={80} placeholder={t("signerName")} value={name} disabled={busy} onChange={e => setName(e.target.value)} />
+                <p className="text-xs text-[#C7CCD3]">{w("Sign in the box using a finger, stylus, or mouse. Saving seals this phase's photos and signature.", "Firma en el recuadro con dedo, lápiz o ratón. Al guardar se sellan las fotos y la firma de esta etapa.")}</p>
+                <canvas ref={pad} width={900} height={300} aria-label={signatureLabel} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} className="h-36 w-full touch-none rounded-xl border border-white/40 bg-[#F4F1EA] sm:h-44" />
+                <div className="flex gap-2">
+                  <button type="button" disabled={busy} onClick={clear} className="rounded-lg border border-hd-gold/30 px-4 text-sm font-semibold disabled:opacity-60">{t("clear")}</button>
+                  <GoldButton type="button" loading={busy} onClick={sign} className="h-12 rounded-lg text-sm">{w("Save signature", "Guardar firma")}</GoldButton>
+                </div>
+              </div>
             )}
           </div>
-          {!data.signedAt && data.photos.length < 12 && (
-            <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-hd-gold/40 px-4 text-sm font-semibold text-hd-gold-hi">
-              <Camera className="size-4" /> {t("capturePhoto")}
-              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
-                onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void run(async () => upload(await jpeg(file), "photo")); }} />
-            </label>
-          )}
-          {data.signedAt ? (
-            <div className="mt-3">
-              <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#34C759]">
-                <Check className="size-4" /> {t("signedBy")} {data.signerName} · {new Date(data.signedAt).toLocaleString()}
-              </p>
-              <PrivateImage user={user} loadId={load.id} fileKey={data.signatureKey} alt={t("signature")} className="mt-2 h-20 w-60 rounded-[10px] bg-[#F4F1EA] object-contain" />
-            </div>
-          ) : (
-            <div className="mt-3 flex flex-col gap-2">
-              <TextInput aria-label={t("signerName")} placeholder={t("signerName")} value={name} onChange={(e) => setName(e.target.value)} />
-              <canvas
-                ref={pad}
-                width={600}
-                height={200}
-                aria-label={t("signature")}
-                onPointerDown={start}
-                onPointerMove={move}
-                className="h-28 w-full touch-none rounded-[14px] bg-[#F4F1EA]"
-              />
-              <div className="flex gap-2">
-                <button type="button" onClick={clear} className="rounded-full border border-hd-gold/30 px-4 text-[14px] font-semibold">
-                  {t("clear")}
-                </button>
-                <GoldButton type="button" loading={busy} onClick={sign} className="h-12">
-                  {t("sign")}
-                </GoldButton>
-              </div>
-            </div>
-          )}
         </>
       )}
-      {error && (
-        <p role="alert" className="mt-2 text-[13px] font-medium text-[#E5484D]">
-          {error}
-        </p>
-      )}
+      {progress && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-[#C7CCD3]">{busy && <Loader2 className="size-4 animate-spin" />}{progress}</p>}
+      {error && <p role="alert" className="mt-3 text-sm font-semibold text-[#E5484D]">{error}</p>}
     </section>
   );
 }

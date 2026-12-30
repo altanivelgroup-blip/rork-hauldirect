@@ -1,23 +1,28 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { User } from "firebase/auth";
-import { FileSignature, Loader2, LogOut, Plus, QrCode, ReceiptText, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, CircleCheck, ClipboardList, LayoutGrid, List, Loader2, LogOut, PackageCheck, Plus, QrCode, ReceiptText, Search, Truck } from "lucide-react";
 import { useState } from "react";
 import { WorkspaceNav, WorkspaceHome, WorkspaceTransports, WorkspaceDirectory, WorkspaceProfile, WorkspaceMessages, workspaceLabel } from "@/components/hd/fleet/workspace";
 import type { WorkspaceView } from "@/components/hd/fleet/workspace";
-import { loadDraft, writeDraft } from "@/lib/transport-workspace";
+import { loadDraft, writeDraft, vehicleLabel } from "@/lib/transport-workspace";
+import { dispatchCounts, dispatchToday, matchesDispatchFilter, matchesDispatchSearch, dispatchOverdueReason, dispatchMilestones, DISPATCH_FILTERS } from "@/lib/dispatch-view";
+import type { DispatchFilter } from "@/lib/dispatch-view";
 import type { TransportDraft } from "@/lib/transport-workspace";
 import type { ReactNode } from "react";
 
 import { AppearanceButton } from "@/components/hd/appearance";
 import { Badge, Card, GoldButton, Wordmark } from "@/components/hd/brand";
-import { SelectInput } from "@/components/hd/fields";
+import { SelectInput, TextInput } from "@/components/hd/fields";
 import { CardPanel, InvoiceBadge, InvoicePanel } from "@/components/hd/fleet/billing";
+import { EvidenceActions } from "@/components/hd/fleet/evidence";
+import type { OpenEvidence } from "@/components/hd/fleet/evidence";
+import { defaultEvidencePhase, missingEvidenceForAdvance, phaseComplete, requiredEvidenceForAdvance } from "@/lib/evidence";
 import { Drawer, DriverOptions, LoadForm, SignoffSection, UnitForm, driverName, translator } from "@/components/hd/fleet/forms";
 import type { Act, T } from "@/components/hd/fleet/forms";
 import { operatorFetch } from "@/components/hd/operator-shell";
 import { money, ratePerMileCents } from "@/lib/fleet";
-import type { FleetLoad, FleetSnapshot, FleetUnit } from "@/lib/fleet";
+import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase } from "@/lib/fleet";
 import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
 
@@ -49,9 +54,9 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const query = useQuery({ queryKey: key, queryFn: () => operatorFetch<FleetSnapshot>(user, "/api/fleet"), refetchInterval: 10_000, retry: 1 });
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
-  const [afterTruckNew, setAfterTruckNew] = useState(false);
   const [form, setForm] = useState<"load" | "truck" | "trailer" | null>(null);
   const [signoffId, setSignoffId] = useState("");
+  const [signoffPhase, setSignoffPhase] = useState<Phase>("pickup");
   const [fleetWanted, setFleetWanted] = useState(false);
   const [truckFilter, setTruckFilter] = useState("");
   const [driverFilter, setDriverFilter] = useState("");
@@ -59,6 +64,9 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const [cardOpen, setCardOpen] = useState(false);
   const [leadId, setLeadId] = useState("");
   const [view, setView] = useState<WorkspaceView>("home");
+  const [dispatchFilter, setDispatchFilter] = useState<DispatchFilter>("active");
+  const [dispatchSearch, setDispatchSearch] = useState("");
+  const [dispatchLayout, setDispatchLayout] = useState<"cards" | "table">("cards");
   const [transportRevision, setTransportRevision] = useState(0);
   const [draft, setDraft] = useState<TransportDraft | null>(() => loadDraft(user.uid));
   const [draftStored, setDraftStored] = useState(true);
@@ -87,6 +95,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   };
 
   const data = query.data;
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const owner = data?.me.role === "owner";
   const trucks = data?.units.filter((u) => u.kind === "truck") ?? [];
   const fleet = trucks.length >= 2 || (fleetWanted && trucks.length >= 1);
@@ -94,14 +103,25 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const loads = (data?.loads ?? []).filter(
     (l) => (!fleet || !truckFilter || l.truckId === truckFilter) && (!fleet || !driverFilter || l.driverId === driverFilter),
   );
-  const active = loads.filter((l) => l.status !== "delivered");
-  const done = loads.filter((l) => l.status === "delivered").reverse();
+  const today = dispatchToday();
+  const counts = dispatchCounts(loads, today);
+  const visibleLoads = loads.filter((load) => matchesDispatchFilter(load, dispatchFilter, today) && matchesDispatchSearch(load, dispatchSearch));
+  const overdueLoads = loads.filter((load) => matchesDispatchFilter(load, "overdue", today));
+  const active = visibleLoads.filter((l) => l.status !== "delivered");
+  const done = visibleLoads.filter((l) => l.status === "delivered").reverse();
+  const LoadPresentation = dispatchLayout === "cards" ? LoadCards : LoadTable;
   const signing = data?.loads.find((l) => l.id === signoffId);
+  const openEvidence: OpenEvidence = (id, phase) => {
+    const load = data?.loads.find(l => l.id === id);
+    if (!load) return;
+    setSignoffPhase(phase ?? defaultEvidencePhase(load.status));
+    setSignoffId(id);
+  };
+
   const billing = data?.loads.find((l) => l.id === invoiceLoadId);
   const closeForm = () => {
     setForm(null);
     setLeadId("");
-    setAfterTruckNew(false);
   };
   const addTruck = () => {
     setFleetWanted(trucks.length >= 1);
@@ -111,8 +131,8 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const startNew = () => {
     setError("");
     setLeadId("");
-    setAfterTruckNew(!trucks.length);
-    setForm(trucks.length > 0 ? "load" : "truck");
+    if (!owner) return;
+    setForm("load");
   };
   const leads = data && data.leads.length > 0 ? (
     <section className="mt-6" aria-label={t("directLead")}>
@@ -129,7 +149,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                 {lead.email && <a className="break-all" href={`mailto:${encodeURIComponent(lead.email)}`}>{lead.email}</a>}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="bg-gold h-9 rounded-full px-4 text-[13px] font-semibold text-[#0A0C10]" onClick={() => { setLeadId(lead.id); setError(""); setAfterTruckNew(!trucks.length); setForm(trucks.length ? "load" : "truck"); }}>{t("book")}</button>
+                <button type="button" className="bg-gold h-9 rounded-full px-4 text-[13px] font-semibold text-[#0A0C10]" onClick={() => { setLeadId(lead.id); setError(""); setForm("load"); }}>{t("book")}</button>
                 <button type="button" className={small} onClick={() => void act({ action: "dismissLead", id: lead.id })}>{t("dismiss")}</button>
               </div>
             </Card>
@@ -140,12 +160,13 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   ) : null;
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+    <div className="mx-auto max-w-[1600px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/" aria-label="HaulDirect home">
+        <Link to="/" aria-label={w("HaulDirect home", "Inicio de HaulDirect")}>
           <Wordmark size="sm" />
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          {owner && <button type="button" onClick={startNew} className={cn(small, "bg-gold text-[#0A0C10] sm:hidden")}><Plus className="size-4" />{w("Create Load", "Crear carga")}</button>}
           {data && (
             <Link to={owner ? "/operator" : "/driver"} className={small}>
               {t(owner ? "requests" : "driverHome")}
@@ -176,152 +197,94 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           )}
         </div>
       ) : (
-        <main>
+        <main className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-5">
           <WorkspaceNav view={view} onView={setView} onNew={startNew} owner={owner} lang={lang} requests={data.leads.length} />
+          <div className="min-w-0">
           {error && view !== "dispatch" && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 p-3 text-sm">{error}</p>}
           {!draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
-          {view === "home" && <WorkspaceHome data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={setSignoffId} />}
-          {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={setSignoffId} onInvoice={setInvoiceLoadId} onView={setView} />}
+          {view === "home" && <WorkspaceHome data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
+          {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "messages" && owner && <WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages>}
           {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} />}
           {view === "dispatch" && <>
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[12px] font-semibold tracking-[0.24em] text-hd-gold-hi">{t("selfDispatch")}</p>
-              <h1 className="mt-1 text-[32px] font-bold tracking-tight">{t(!owner ? "myLoads" : fleet ? "fleetDispatch" : "myRig")}</h1>
-              {owner && fleet && trucks.length < 2 && (
-                <button type="button" onClick={() => setFleetWanted(false)} className="text-[13px] font-semibold text-[#C7CCD3]/70 underline">
-                  {t("backToRig")}
-                </button>
-              )}
+              <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">{owner ? w("Live Operations", "Operaciones") : t("myLoads")}</h1>
+              <p className="mt-0.5 text-sm text-[#C7CCD3]/75">{owner ? (fleet ? w("Fleet dispatch", "Despacho de flota") : w("Owner-operator dispatch", "Despacho de propietario-operador")) : w("Assigned transports", "Transportes asignados")}</p>
             </div>
-            {owner && trucks.length > 0 && (
-              <GoldButton onClick={() => setForm("load")} className="sm:w-auto">
-                <Plus className="size-5" /> {t("createLoad")}
-              </GoldButton>
-            )}
+            {owner && <GoldButton onClick={startNew} className="h-auto min-h-12 w-full rounded-lg px-5 py-3 text-base shadow-none sm:w-auto"><Plus className="size-5" />{w("Create Shipment / Load", "Crear envío / carga")}</GoldButton>}
           </div>
-
-          {error && (
-            <p role="alert" className="mt-4 rounded-[14px] border border-[#E5484D]/50 bg-[#E5484D]/10 px-4 py-3 text-[14px]">
-              {error}
-            </p>
-          )}
-
-          {data.kpis && (
-            <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Kpi label={t("activeLoads")} value={String(data.kpis.activeLoads)} />
-              <Kpi label={t("availableTrucks")} value={String(data.kpis.availableTrucks)} />
-              <Kpi label={t("gross30")} value={money(data.kpis.gross30Cents)} />
-              <Kpi label={t("avgRpm")} value={data.kpis.avgRatePerMileCents ? money(data.kpis.avgRatePerMileCents, 2) : "—"} />
-            </div>
-          )}
-
-          {owner && trucks.length === 0 && (
-            <Card className="mt-5 text-center">
-              <Truck className="mx-auto size-8 text-hd-gold" />
-              <h2 className="mt-2 text-[20px] font-bold">{t("setupTitle")}</h2>
-              <p className="mt-1 text-[14px] text-[#F4F1EA]/60">{t("setupBody")}</p>
-              <GoldButton onClick={() => setForm("truck")} className="mt-4 sm:w-auto">
-                <Plus className="size-5" /> {t("addTruck")}
-              </GoldButton>
-            </Card>
-          )}
-
-          {owner && single && trucks[0] && (
-            <Card className="mt-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[17px] font-semibold">{t("myEquipment")}</h2>
-                <div className="flex gap-2">
-                  <button type="button" className={small} onClick={() => setForm("trailer")}>
-                    <Plus className="size-4" /> {t("trailer")}
-                  </button>
-                  <button type="button" className={small} onClick={addTruck}>
-                    <Plus className="size-4" /> {t("addTruck")}
-                  </button>
+          {error && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 px-4 py-3 text-sm">{error}</p>}
+          <DispatchControls lang={lang} counts={counts} filter={dispatchFilter} onFilter={setDispatchFilter} layout={dispatchLayout} onLayout={setDispatchLayout} />
+          <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_270px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="min-w-0">
+              <Card className="rounded-xl p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-bold">{w("Shipment board", "Panel de transportes")}</h2>
+                  <span className="text-xs tabular-nums text-[#C7CCD3]/75">{visibleLoads.length} / {loads.length} {w("transports", "transportes")}</span>
                 </div>
-              </div>
-              <ul className="mt-3 divide-y divide-hd-gold/15">
-                {data.units.map((u) => (
-                  <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                    <div>
-                      <p className="font-semibold">
-                        {t(u.kind)} #{u.unitNumber}
-                      </p>
-                      <p className="text-[13px] text-[#F4F1EA]/55">{u.specs || "—"}</p>
-                    </div>
-                    <UnitStatus unit={u} t={t} act={act} busy={busyId === u.id} />
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-
-          {owner && fleet && (
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:max-w-md">
-              <SelectInput aria-label={t("truck")} value={truckFilter} onChange={(e) => setTruckFilter(e.target.value)}>
-                <option value="">{t("allTrucks")}</option>
-                {trucks.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    #{u.unitNumber}
-                  </option>
-                ))}
-              </SelectInput>
-              <SelectInput aria-label={t("driver")} value={driverFilter} onChange={(e) => setDriverFilter(e.target.value)}>
-                <option value="">{t("allDrivers")}</option>
-                <DriverOptions snapshot={data} t={t} />
-              </SelectInput>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <label className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#C7CCD3]/70" />
+                    <TextInput aria-label={w("Search transports", "Buscar transportes")} placeholder={w("Reference, city, VIN, cargo…", "Referencia, ciudad, VIN, carga…")} className="h-10 pl-9 text-sm" value={dispatchSearch} onChange={(e) => setDispatchSearch(e.target.value)} />
+                  </label>
+                  {owner && fleet && <>
+                    <SelectInput aria-label={t("truck")} className="h-10 text-sm sm:max-w-[145px]" value={truckFilter} onChange={(e) => setTruckFilter(e.target.value)}>
+                      <option value="">{t("allTrucks")}</option>
+                      {trucks.map((u) => <option key={u.id} value={u.id}>#{u.unitNumber}</option>)}
+                    </SelectInput>
+                    <SelectInput aria-label={t("driver")} className="h-10 text-sm sm:max-w-[145px]" value={driverFilter} onChange={(e) => setDriverFilter(e.target.value)}>
+                      <option value="">{t("allDrivers")}</option>
+                      <DriverOptions snapshot={data} t={t} />
+                    </SelectInput>
+                  </>}
+                </div>
+              </Card>
+              {dispatchFilter !== "delivered" && <LoadPresentation title={t("board")} loads={active} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} lang={lang} emptyMessage={dispatchSearch || dispatchFilter !== "active" && dispatchFilter !== "all" ? w("No transports match this filter.", "No hay transportes que coincidan con este filtro.") : t("noLoads")} onNew={owner && !loads.length ? startNew : undefined} />}
+              {(done.length > 0 || dispatchFilter === "delivered") && <LoadPresentation title={t("delivered_list")} loads={done} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} lang={lang} emptyMessage={w("No delivered transports match this view.", "No hay transportes entregados en esta vista.")} />}
+              {leads}
             </div>
-          )}
-
-          {leads}
-
-          <LoadTable title={t("board")} loads={active} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={setSignoffId} onInvoice={setInvoiceLoadId} />
-          {done.length > 0 && (
-            <LoadTable title={t("delivered_list")} loads={done} snapshot={data} fleet={fleet} t={t} act={act} busyId={busyId} onSignoff={setSignoffId} onInvoice={setInvoiceLoadId} />
-          )}
-
-          {owner && fleet && (
-            <Card className="mt-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[17px] font-semibold">{t("roster")}</h2>
-                <button type="button" className={small} onClick={() => setForm("truck")}>
-                  <Plus className="size-4" /> {t("addUnit")}
-                </button>
-              </div>
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-[14px]">
-                  <thead className="text-[12px] uppercase tracking-wider text-[#F4F1EA]/45">
-                    <tr>
-                      <th className="py-2">{t("unit")}</th>
-                      <th>{t("equipment")}</th>
-                      <th>{t("specs")}</th>
-                      <th>{t("status")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hd-gold/15">
-                    {data.units.map((u) => (
-                      <tr key={u.id}>
-                        <td className="py-3 font-semibold tabular-nums">#{u.unitNumber}</td>
-                        <td>{t(u.kind)}</td>
-                        <td className="text-[#F4F1EA]/60">{u.specs || "—"}</td>
-                        <td>
+            <aside className="flex min-w-0 flex-col gap-4" aria-label={w("Dispatch overview and equipment", "Resumen de despacho y equipo")}>
+              <DispatchAttention lang={lang} loads={overdueLoads} today={today} onOpen={openEvidence} onFilter={() => {setDispatchSearch(""); setDispatchFilter("overdue");}} />
+              {owner && (
+                <Card className="rounded-xl p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-base font-bold"><Truck className="size-4 text-hd-gold-hi" />{fleet ? w("Fleet & equipment", "Flota y equipo") : w("My equipment", "Mi equipo")}</h2>
+                    <span className="text-xs font-semibold tabular-nums text-hd-gold-hi">{trucks.length} {w(trucks.length === 1 ? "truck" : "trucks", trucks.length === 1 ? "camión" : "camiones")}</span>
+                  </div>
+                  {trucks.length === 0 ? <p className="mt-3 text-sm text-[#C7CCD3]/75">{w("Create a shipment now. Add your truck before dispatching.", "Crea un envío ahora. Agrega tu camión antes de despacharlo.")}</p> : (
+                    <ul className="mt-3 divide-y divide-hd-gold/15">
+                      {data.units.map((u) => (
+                        <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                          <div className="min-w-0"><p className="text-sm font-semibold">{t(u.kind)} #{u.unitNumber}</p><p className="break-words text-xs text-[#C7CCD3]/70">{u.specs || "—"}</p></div>
                           <UnitStatus unit={u} t={t} act={act} busy={busyId === u.id} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
-
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className={small} onClick={addTruck}><Plus className="size-4" />{t("addTruck")}</button>
+                    {trucks.length > 0 && <button type="button" className={small} onClick={() => setForm("trailer")}><Plus className="size-4" />{t("trailer")}</button>}
+                  </div>
+                  {fleet && trucks.length < 2 && <button type="button" onClick={() => {setFleetWanted(false); setTruckFilter(""); setDriverFilter("");}} className="mt-3 text-xs font-semibold text-hd-gold-hi underline">{t("backToRig")}</button>}
+                </Card>
+              )}
+              {owner && data.kpis && <Card className="rounded-xl p-4">
+                <h2 className="text-base font-bold">{w("Business overview", "Resumen del negocio")}</h2>
+                <dl className="mt-3 divide-y divide-hd-gold/15">
+                  <Kpi label={t("availableTrucks")} value={String(data.kpis.availableTrucks)} />
+                  <Kpi label={t("gross30")} value={money(data.kpis.gross30Cents)} />
+                  <Kpi label={t("avgRpm")} value={data.kpis.avgRatePerMileCents ? money(data.kpis.avgRatePerMileCents, 2) : "—"} />
+                </dl>
+              </Card>}
+            </aside>
+          </div>
           </>}
-          <Drawer open={form !== null} title={form === "load" ? workspaceLabel(lang,"New Transport","Nuevo transporte") : t("addUnit")} onClose={closeForm}>
+          <Drawer open={form !== null} title={form === "load" ? workspaceLabel(lang,"Create Shipment / Load","Crear envío / carga") : t("addUnit")} onClose={closeForm}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
-            {form === "load" && <LoadForm key={leadId} lead={data.leads.find((l) => l.id === leadId)} snapshot={data} trucks={trucks} single={single} t={t} act={act} lang={lang} draft={leadId ? null : draft} onDraft={leadId ? undefined : updateDraft} draftStored={draftStored} onDone={() => { if (!leadId) updateDraft(null); closeForm(); setTransportRevision(v => v + 1); setView("transports"); }} />}
-            {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={() => { if (form === "truck" && afterTruckNew) { setAfterTruckNew(false); setForm("load"); } else closeForm(); }} />}
+            {form === "load" && <LoadForm key={leadId} lead={data.leads.find((l) => l.id === leadId)} snapshot={data} trucks={trucks} single={single} t={t} act={act} lang={lang} draft={leadId ? null : draft} onDraft={leadId ? undefined : updateDraft} draftStored={draftStored} onDone={() => { if (!leadId) updateDraft(null); closeForm(); setTransportRevision(v => v + 1); if (view === "dispatch") { setDispatchFilter("active"); setDispatchSearch(""); setTruckFilter(""); setDriverFilter(""); } else setView("transports"); }} />}
+            {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={closeForm} />}
           </Drawer>
           <Drawer open={Boolean(billing)} title={t("invoice")} onClose={() => setInvoiceLoadId("")}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
@@ -331,7 +294,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
             {cardOpen && <CardPanel data={data} user={user} t={t} lang={lang} act={act} onSnapshot={apply} />}
           </Drawer>
-          <Drawer open={Boolean(signing)} title={t("bol")} onClose={() => setSignoffId("")}>
+          <Drawer open={Boolean(signing)} title={w("Inspection photos & signatures", "Fotos de inspección y firmas")} onClose={() => setSignoffId("")}>
             {signing && (
               <div className="flex flex-col gap-4">
                 <p className="text-[14px] text-[#F4F1EA]/60">
@@ -345,11 +308,16 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                   {(signing.destContactName || signing.destContactPhone) && <p>{signing.destContactName} {signing.destContactPhone && <a className="text-hd-gold-hi" href={`tel:${signing.destContactPhone.replace(/[^\d+]/g,"")}`}>{signing.destContactPhone}</a>}</p>}
                   {signing.transportNotes && <p className="mt-3 whitespace-pre-wrap text-[#C7CCD3]">{signing.transportNotes}</p>}
                 </Card>}
-                <SignoffSection key={`${signing.id}-p`} user={user} load={signing} phase="pickup" t={t} onSnapshot={apply} />
-                <SignoffSection key={`${signing.id}-d`} user={user} load={signing} phase="delivery" t={t} onSnapshot={apply} />
+                <EvidenceActions load={signing} lang={lang} selectedPhase={signoffPhase} onOpen={openEvidence} />
+                <SignoffSection key={`${signing.id}-${signoffPhase}`} user={user} load={signing} phase={signoffPhase} t={t} lang={lang} onSnapshot={apply} />
+                {error && <p role="alert" className="text-sm font-semibold text-[#E5484D]">{error}</p>}
+                {requiredEvidenceForAdvance(signing.status) === signoffPhase && <GoldButton type="button" disabled={!phaseComplete(signing[signoffPhase]) || busyId === signing.id} loading={busyId === signing.id} onClick={async () => {
+                  if (await act({ action: "advance", id: signing.id, from: signing.status })) setSignoffId("");
+                }}>{t(signoffPhase === "pickup" ? "next_en_route" : "next_in_transit")}</GoldButton>}
               </div>
             )}
           </Drawer>
+          </div>
         </main>
       )}
     </div>
@@ -357,12 +325,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
 }
 
 function Kpi({ label, value }: { label: string; value: string }) {
-  return (
-    <Card className="p-4">
-      <p className="text-[12px] font-semibold text-[#F4F1EA]/55">{label}</p>
-      <p className="mt-1 text-[26px] font-bold tabular-nums tracking-tight">{value}</p>
-    </Card>
-  );
+  return <div className="flex items-center justify-between gap-2 py-2.5"><dt className="text-xs font-medium text-[#C7CCD3]/75">{label}</dt><dd className="text-lg font-bold tabular-nums text-hd-gold-hi">{value}</dd></div>;
 }
 
 function UnitStatus({ unit, t, act, busy }: { unit: FleetUnit; t: T; act: Act; busy: boolean }) {
@@ -382,6 +345,202 @@ function UnitStatus({ unit, t, act, busy }: { unit: FleetUnit; t: T; act: Act; b
   );
 }
 
+type LoadPresentationProps = {
+  title: string;
+  loads: FleetLoad[];
+  snapshot: FleetSnapshot;
+  fleet: boolean;
+  t: T;
+  act: Act;
+  busyId: string;
+  onSignoff: OpenEvidence;
+  onInvoice: (id: string) => void;
+  lang: Lang;
+  emptyMessage: string;
+  onNew?: () => void;
+};
+
+function DispatchControls({ lang, counts, filter, onFilter, layout, onLayout }: {
+  lang: Lang;
+  counts: Record<DispatchFilter, number>;
+  filter: DispatchFilter;
+  onFilter: (filter: DispatchFilter) => void;
+  layout: "cards" | "table";
+  onLayout: (layout: "cards" | "table") => void;
+}) {
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
+  const labels: Record<DispatchFilter, string> = {
+    all: w("All transports", "Todos"), active: w("Active loads", "Cargas activas"),
+    pickup_today: w("Pickups today", "Recogidas hoy"), in_transit: w("In transit", "En tránsito"),
+    delivery_today: w("Deliveries today", "Entregas hoy"), overdue: w("Past due", "Atrasadas"), delivered: w("Delivered", "Entregadas"),
+  };
+  const icons = {all: ClipboardList, active: Truck, pickup_today: CalendarDays, in_transit: ArrowRight, delivery_today: PackageCheck, overdue: AlertTriangle, delivered: CircleCheck};
+  const tones: Record<DispatchFilter, string> = {all:"text-hd-gold-hi",active:"text-sky-300",pickup_today:"text-amber-300",in_transit:"text-emerald-300",delivery_today:"text-teal-300",overdue:"text-red-300",delivered:"text-emerald-300"};
+  return <section aria-label={w("Dispatch board filters", "Filtros de despacho")} className="mt-4 rounded-xl border border-hd-gold/25 bg-[#141A24] p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-sm font-bold">{w("Today's Operations", "Operaciones de hoy")}</h2>
+      <div className="flex rounded-lg border border-hd-gold/25 p-0.5" role="group" aria-label={w("Transport layout", "Vista de transportes")}>
+        {(["cards", "table"] as const).map((option) => {
+          const Icon = option === "cards" ? LayoutGrid : List;
+          return <button key={option} type="button" aria-pressed={layout === option} onClick={() => onLayout(option)} className={cn("flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-semibold", layout === option ? "bg-hd-gold/20 text-hd-gold-hi" : "text-[#C7CCD3]/75")}><Icon className="size-4" />{option === "cards" ? w("Cards", "Tarjetas") : w("Table", "Tabla")}</button>;
+        })}
+      </div>
+    </div>
+    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7" role="group" aria-label={w("Filter transports by status", "Filtrar transportes por estado")}>
+      {DISPATCH_FILTERS.map((key) => {
+        const Icon = icons[key];
+        return <button key={key} type="button" aria-pressed={filter === key} onClick={() => onFilter(filter === key ? "all" : key)} className={cn("flex min-h-[56px] min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-hd-gold", filter === key ? "border-hd-gold bg-hd-gold/15" : "border-hd-gold/15 bg-[#0A0C10]/45 hover:border-hd-gold/45")}>
+          <Icon className={cn("size-4 shrink-0", tones[key])} />
+          <span className="min-w-0"><span className={cn("block text-xl font-bold leading-none tabular-nums", tones[key])}>{counts[key]}</span><span className="mt-1 block text-[11px] font-semibold leading-tight text-[#C7CCD3]">{labels[key]}</span></span>
+        </button>;
+      })}
+    </div>
+  </section>;
+}
+
+function DispatchAttention({ lang, loads, today, onOpen, onFilter }: { lang: Lang; loads: FleetLoad[]; today: string; onOpen: (id: string) => void; onFilter: () => void }) {
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
+  return <Card className="rounded-xl p-4">
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2 text-base font-bold"><AlertTriangle className="size-4 text-amber-300" />{w("Needs attention", "Requiere atención")}</h2>
+      <Badge tone={loads.length ? "danger" : "success"}>{loads.length}</Badge>
+    </div>
+    {loads.length ? <>
+      <ul className="mt-3 divide-y divide-hd-gold/15">
+        {loads.slice(0, 5).map((load) => {
+          const reason = dispatchOverdueReason(load, today);
+          return <li key={load.id}>
+            <button type="button" onClick={() => onOpen(load.id)} className="flex w-full items-center justify-between gap-2 py-3 text-left hover:text-hd-gold-hi">
+              <span className="min-w-0"><span className="block break-all text-xs font-semibold text-red-300">{reason === "pickup" ? w("Pickup past due", "Recogida atrasada") : reason === "delivery" ? w("Delivery past due", "Entrega atrasada") : w("Pickup and delivery past due", "Recogida y entrega atrasadas")}</span><span className="mt-1 block truncate text-sm font-bold">{load.reference} · {vehicleLabel(load)}</span><span className="block text-xs text-[#C7CCD3]/75">{load.originCity} → {load.destCity}</span></span>
+              <ArrowRight className="size-4 shrink-0 text-hd-gold-hi" />
+            </button>
+          </li>;
+        })}
+      </ul>
+      <button type="button" onClick={onFilter} className="mt-2 text-sm font-semibold text-hd-gold-hi underline">{w("View all past-due transports", "Ver todos los transportes atrasados")}</button>
+    </> : <div className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-300"><CircleCheck className="size-5 shrink-0" />{w("No past-due transports", "No hay transportes atrasados")}</div>}
+  </Card>;
+}
+
+const MILESTONE_LABELS: Record<LoadStatus, [string, string]> = {
+  booked: ["Booked", "Reservada"], en_route: ["To pickup", "A recoger"],
+  in_transit: ["In transit", "En tránsito"], delivered: ["Delivered", "Entregada"],
+};
+function LoadMilestones({ load, lang }: { load: FleetLoad; lang: Lang }) {
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
+  return <div className="mt-3" aria-label={w("Transport milestones", "Etapas del transporte")}>
+    <ol className="grid grid-cols-4 gap-1">
+      {dispatchMilestones(load.status).map(({ status, phase }) => <li key={status} aria-current={phase === "current" ? "step" : undefined} className="min-w-0">
+        <div className={cn("h-1.5 rounded-full", phase === "complete" ? "bg-emerald-400" : phase === "current" ? "bg-hd-gold" : "bg-[#C7CCD3]/20")} />
+        <span className={cn("mt-1.5 block text-[10px] leading-tight", phase === "complete" ? "text-emerald-300" : phase === "current" ? "font-bold text-hd-gold-hi" : "text-[#C7CCD3]/65")}>{MILESTONE_LABELS[status][lang === "en" ? 0 : 1]}</span>
+      </li>)}
+    </ol>
+
+  </div>;
+}
+
+function LoadAssignment({ load, snapshot, fleet, t, act }: { load: FleetLoad; snapshot: FleetSnapshot; fleet: boolean; t: T; act: Act }) {
+  const owner = snapshot.me.role === "owner";
+  const trucks = snapshot.units.filter((u) => u.kind === "truck");
+  const unitNumber = (id: string) => snapshot.units.find((u) => u.id === id)?.unitNumber ?? "—";
+  return (owner && fleet && load.status !== "delivered" ? (
+                      <div className="flex w-40 flex-col gap-1.5">
+                        <SelectInput
+                          aria-label={`${t("truck")} ${load.reference}`}
+                          className={compactSelect}
+                          value={load.truckId}
+                          onChange={(e) => void act({ action: "assign", id: load.id, truckId: e.target.value, driverId: load.driverId })}
+                        >
+                          {trucks.map((u) => (
+                            <option key={u.id} value={u.id} disabled={u.status === "maintenance" && u.id !== load.truckId}>
+                              #{u.unitNumber}
+                            </option>
+                          ))}
+                        </SelectInput>
+                        <SelectInput
+                          aria-label={`${t("driver")} ${load.reference}`}
+                          className={compactSelect}
+                          value={load.driverId}
+                          onChange={(e) => void act({ action: "assign", id: load.id, truckId: load.truckId, driverId: e.target.value })}
+                        >
+                          <DriverOptions snapshot={snapshot} t={t} />
+                        </SelectInput>
+                      </div>
+                    ) : (
+                      <>
+                        <p>#{unitNumber(load.truckId)}</p>
+                        <p className="text-[12px] text-[#F4F1EA]/55">{driverName(snapshot, load.driverId, t)}</p>
+                      </>
+                    ));
+}
+export function LoadActions({ load, owner, t, lang, act, busyId, onSignoff, onInvoice }: {
+  load: FleetLoad;
+  owner: boolean;
+  t: T;
+  lang: Lang;
+  act: Act;
+  busyId: string;
+  onSignoff: OpenEvidence;
+  onInvoice: (id: string) => void;
+}) {
+  const missing = missingEvidenceForAdvance(load);
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
+  return <div className="flex flex-col items-stretch gap-2">
+    <EvidenceActions load={load} lang={lang} onOpen={onSignoff} />
+    {load.status !== "delivered" && (
+      <button type="button" disabled={busyId === load.id}
+        onClick={() => missing ? onSignoff(load.id, missing) : void act({ action: "advance", id: load.id, from: load.status })}
+        className="bg-gold min-h-11 rounded-lg px-3 py-2 text-sm font-semibold text-[#0A0C10] active:scale-95 disabled:opacity-50">
+        {missing === "pickup" ? w("Complete pickup evidence", "Completar evidencia de recogida") : missing === "delivery" ? w("Complete delivery evidence", "Completar evidencia de entrega") : t(`next_${load.status}`)}
+      </button>
+    )}
+    {owner && <button type="button" className={small} onClick={() => onInvoice(load.id)}><ReceiptText className="size-4" />{t("invoice")}</button>}
+  </div>;
+}
+function LoadCards({ title, loads, snapshot, fleet, t, act, busyId, onSignoff, onInvoice, lang, emptyMessage, onNew }: LoadPresentationProps) {
+  const owner = snapshot.me.role === "owner";
+  return (
+    <section className="mt-4" aria-label={title}>
+      <h2 className="text-[17px] font-semibold">{title}</h2>
+      {loads.length === 0 ? (
+        <Card className="mt-3 flex min-h-[180px] flex-col items-center justify-center rounded-xl text-center"><ClipboardList className="size-8 text-hd-gold-hi" /><p className="mt-3 text-sm text-[#C7CCD3]/75">{emptyMessage}</p>{onNew && <button type="button" className={cn(small, "mt-3")} onClick={onNew}><Plus className="size-4" />{workspaceLabel(lang,"Create Shipment / Load","Crear envío / carga")}</button>}</Card>
+      ) : (
+        <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))]">
+          {loads.map((load) => (
+            <Card key={load.id} className="flex h-full min-w-0 flex-col rounded-xl p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="break-all font-mono text-xs font-semibold text-hd-gold-hi">{load.reference}</p>
+                <Badge tone={load.status === "delivered" ? "success" : load.status === "booked" ? "silver" : "gold"}>{t(load.status)}</Badge>
+              </div>
+              <h3 className="mt-2 break-words text-lg font-bold">{vehicleLabel(load)}</h3>
+              <p className="mt-1 break-all font-mono text-xs text-[#F4F1EA]/55">{load.vin || t(load.equipment)}</p>
+              <div className="mt-4 grid gap-3 rounded-[14px] border border-hd-gold/15 bg-[#0A0C10]/30 p-3">
+                <div><p className="text-xs font-semibold text-hd-gold-hi">{t("pickup")}</p><p className="break-words font-semibold">{[load.originCity, load.originState].filter(Boolean).join(", ") || "—"}</p><p className="text-xs text-[#F4F1EA]/60">{load.pickupDate || "—"} {load.pickupStart}{load.pickupEnd && `–${load.pickupEnd}`}</p></div>
+                <div className="border-t border-hd-gold/15 pt-3"><p className="text-xs font-semibold text-hd-gold-hi">{t("delivery")}</p><p className="break-words font-semibold">{[load.destCity, load.destState].filter(Boolean).join(", ") || "—"}</p><p className="text-xs text-[#F4F1EA]/60">{load.deliveryDate || "—"} {load.deliveryStart}{load.deliveryEnd && `–${load.deliveryEnd}`}</p></div>
+              </div>
+              <LoadMilestones load={load} lang={lang} />
+              {owner && <div className="mt-3 grid grid-cols-2 gap-2 rounded-[12px] bg-[#0A0C10]/30 p-3 text-sm tabular-nums">
+                <div><p className="text-xs text-[#F4F1EA]/60">{t("rate")}</p><p className="font-bold text-hd-gold-hi">{money(load.rateCents)}</p></div>
+                <div><p className="text-xs text-[#F4F1EA]/60">{t("perMile")}</p><p className="font-bold">{money(ratePerMileCents(load), 2)}</p></div>
+                <div><p className="text-xs text-[#F4F1EA]/60">{t("loadedMiles")}</p><p>{load.loadedMiles}</p></div>
+                <div><p className="text-xs text-[#F4F1EA]/60">{t("deadheadMiles")}</p><p>{load.deadheadMiles}</p></div>
+              </div>}
+              <div className="mt-3 text-sm">
+                <p className="mb-1 text-xs text-[#F4F1EA]/60">{t("truck")} / {t("driver")}</p>
+                <LoadAssignment load={load} snapshot={snapshot} fleet={fleet} t={t} act={act} />
+              </div>
+              {snapshot.invoices.filter((i) => i.id === load.invoiceId).map((i) => <p key={i.id} className="mt-2"><InvoiceBadge invoice={i} t={t} /></p>)}
+              <div className="mt-auto pt-4">
+                <LoadActions load={load} owner={owner} t={t} lang={lang} act={act} busyId={busyId} onSignoff={onSignoff} onInvoice={onInvoice} />
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function LoadTable({
   title,
   loads,
@@ -392,27 +551,18 @@ function LoadTable({
   busyId,
   onSignoff,
   onInvoice,
-}: {
-  title: string;
-  loads: FleetLoad[];
-  snapshot: FleetSnapshot;
-  fleet: boolean;
-  t: T;
-  act: Act;
-  busyId: string;
-  onSignoff: (id: string) => void;
-  onInvoice: (id: string) => void;
-}) {
+  emptyMessage,
+  onNew,
+  lang,
+}: LoadPresentationProps) {
   const owner = snapshot.me.role === "owner";
-  const trucks = snapshot.units.filter((u) => u.kind === "truck");
-  const unitNumber = (id: string) => snapshot.units.find((u) => u.id === id)?.unitNumber ?? "—";
   const cell = "py-3 pr-4 align-top";
   const head: ReactNode[] = [t("route"), t("cargo"), t("truck"), ...(owner ? [t("rate")] : []), t("status"), ""];
   return (
-    <Card className="mt-6">
+    <Card className="mt-4 rounded-xl p-4">
       <h2 className="text-[17px] font-semibold">{title}</h2>
       {loads.length === 0 ? (
-        <p className="mt-3 text-[14px] text-[#F4F1EA]/55">{t("noLoads")}</p>
+        <div className="mt-3"><p className="text-sm text-[#C7CCD3]/75">{emptyMessage}</p>{onNew && <button type="button" className={cn(small,"mt-3")} onClick={onNew}><Plus className="size-4" />{workspaceLabel(lang,"Create Shipment / Load","Crear envío / carga")}</button>}</div>
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-[14px]">
@@ -443,35 +593,7 @@ function LoadTable({
                     <p className="font-mono text-[12px] text-[#F4F1EA]/55">{load.vin || t(load.equipment)}</p>
                   </td>
                   <td className={cell}>
-                    {owner && fleet && load.status !== "delivered" ? (
-                      <div className="flex w-40 flex-col gap-1.5">
-                        <SelectInput
-                          aria-label={`${t("truck")} ${load.reference}`}
-                          className={compactSelect}
-                          value={load.truckId}
-                          onChange={(e) => void act({ action: "assign", id: load.id, truckId: e.target.value, driverId: load.driverId })}
-                        >
-                          {trucks.map((u) => (
-                            <option key={u.id} value={u.id} disabled={u.status === "maintenance" && u.id !== load.truckId}>
-                              #{u.unitNumber}
-                            </option>
-                          ))}
-                        </SelectInput>
-                        <SelectInput
-                          aria-label={`${t("driver")} ${load.reference}`}
-                          className={compactSelect}
-                          value={load.driverId}
-                          onChange={(e) => void act({ action: "assign", id: load.id, truckId: load.truckId, driverId: e.target.value })}
-                        >
-                          <DriverOptions snapshot={snapshot} t={t} />
-                        </SelectInput>
-                      </div>
-                    ) : (
-                      <>
-                        <p>#{unitNumber(load.truckId)}</p>
-                        <p className="text-[12px] text-[#F4F1EA]/55">{driverName(snapshot, load.driverId, t)}</p>
-                      </>
-                    )}
+                    <LoadAssignment load={load} snapshot={snapshot} fleet={fleet} t={t} act={act} />
                   </td>
                   {owner && (
                     <td className={cn(cell, "tabular-nums")}>
@@ -492,26 +614,7 @@ function LoadTable({
                       ))}
                   </td>
                   <td className={cn(cell, "pr-0")}>
-                    <div className="flex flex-col items-stretch gap-1.5">
-                      {load.status !== "delivered" && (
-                        <button
-                          type="button"
-                          disabled={busyId === load.id}
-                          onClick={() => void act({ action: "advance", id: load.id, from: load.status })}
-                          className="bg-gold h-9 rounded-full px-3.5 text-[13px] font-semibold text-[#0A0C10] active:scale-95 disabled:opacity-50"
-                        >
-                          {t(`next_${load.status}`)}
-                        </button>
-                      )}
-                      <button type="button" className={small} onClick={() => onSignoff(load.id)}>
-                        <FileSignature className="size-4" /> {t("bol")}
-                      </button>
-                      {owner && (
-                        <button type="button" className={small} onClick={() => onInvoice(load.id)}>
-                          <ReceiptText className="size-4" /> {t("invoice")}
-                        </button>
-                      )}
-                    </div>
+                    <LoadActions load={load} owner={owner} t={t} lang={lang} act={act} busyId={busyId} onSignoff={onSignoff} onInvoice={onInvoice} />
                   </td>
                 </tr>
               ))}

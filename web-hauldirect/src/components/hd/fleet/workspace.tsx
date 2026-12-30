@@ -3,6 +3,8 @@ import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, 
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { EvidenceActions } from "@/components/hd/fleet/evidence";
+import type { OpenEvidence } from "@/components/hd/fleet/evidence";
 import { Badge, Card, GoldButton } from "@/components/hd/brand";
 import { TextInput } from "@/components/hd/fields";
 import type { FleetLoad, FleetSnapshot } from "@/lib/fleet";
@@ -25,18 +27,33 @@ const tabs = [
 ] as const;
 
 export function WorkspaceNav({ view, onView, onNew, owner, lang, requests }: { view: WorkspaceView; onView: (v: WorkspaceView) => void; onNew: () => void; owner: boolean; lang: Lang; requests: number }) {
+  const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const links = tabs.filter((tab) => owner || (tab.key !== "messages" && tab.key !== "directory"));
-  function tabButton(tab: typeof tabs[number], mobile = false) {
-    return <button key={tab.key} type="button" aria-current={view === tab.key ? "page" : undefined} aria-label={tab[lang]} onClick={() => onView(tab.key)} className={cn("relative flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors", mobile && "flex-1 flex-col gap-1 px-1.5 text-[10px]", view === tab.key ? "bg-hd-gold/15 text-hd-gold-hi" : "text-[#C7CCD3] hover:bg-white/5")}>
-      <tab.icon className="size-5 shrink-0" />{tab[lang]}{tab.key === "messages" && requests > 0 && <span className="rounded-full bg-hd-gold/20 px-1.5 text-hd-gold-hi">{requests}</span>}
+  function tabButton(tab: typeof tabs[number], mode: "sidebar" | "tablet" | "mobile") {
+    const mobile = mode === "mobile";
+    const selected = view === tab.key;
+    return <button key={tab.key} type="button" aria-current={selected ? "page" : undefined} aria-label={tab[lang]} onClick={() => onView(tab.key)}
+      className={cn("relative flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-hd-gold",
+        mode === "sidebar" ? "w-full justify-start border-l-2 text-left" : "justify-center",
+        mobile && "min-w-0 flex-1 flex-col gap-1 px-0.5 text-[10px] leading-tight",
+        selected ? "border-hd-gold bg-hd-gold/15 text-hd-gold-hi" : "border-transparent text-[#C7CCD3] hover:bg-white/5")}>
+      <tab.icon className={cn("shrink-0", mobile ? "size-[19px]" : "size-5")} />
+      <span className={cn(mobile && "max-w-full break-words text-center")}>{tab[lang]}</span>
+      {tab.key === "messages" && requests > 0 && <span className={cn("rounded-full bg-hd-gold/20 px-1.5 text-hd-gold-hi", mode === "sidebar" && "ml-auto", mobile && "absolute right-0 top-0 text-[9px]")}>{requests}</span>}
     </button>;
   }
+  const newButton = <button className="bg-gold flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold leading-tight text-[#0A0C10]" onClick={onNew} type="button"><Plus className="size-5 shrink-0" />{w("Create Shipment / Load", "Crear envío / carga")}</button>;
   return <>
-    <nav aria-label={workspaceLabel(lang,"Workspace navigation","Navegación")} className="mt-5 hidden flex-wrap items-center gap-1 rounded-[18px] border border-hd-gold/25 bg-[#141A24] p-1.5 sm:flex">{links.map(tab => tabButton(tab))}{owner && <button className="bg-gold ml-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-[#0A0C10]" onClick={onNew} type="button"><Plus className="size-5" />{workspaceLabel(lang,"New Transport","Nuevo transporte")}</button>}</nav>
-    <nav aria-label={workspaceLabel(lang,"Mobile navigation","Navegación móvil")} className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-1 border-t border-hd-gold/30 bg-[#10151F]/95 px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
-      {tabButton(tabs[0], true)}{tabButton(tabs[1], true)}
-      {owner ? <button type="button" onClick={onNew} aria-label={workspaceLabel(lang,"New Transport","Nuevo transporte")} className="flex flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-hd-gold-hi"><span className="bg-gold grid size-9 place-items-center rounded-full text-[#0A0C10]"><Plus className="size-6" /></span>{workspaceLabel(lang,"New","Nuevo")}</button> : tabButton(tabs[2],true)}
-      {owner && tabButton(tabs[4],true)}{tabButton(tabs[5],true)}
+    <nav aria-label={w("Workspace navigation", "Navegación")} className="sticky top-4 mt-5 hidden self-start flex-col gap-1 rounded-2xl border border-hd-gold/25 bg-[#141A24] p-3 lg:flex">
+      {owner && <div className="mb-3 [&>button]:w-full">{newButton}</div>}
+      {links.map(tab => tabButton(tab, "sidebar"))}
+    </nav>
+    <nav aria-label={w("Workspace navigation", "Navegación")} className="mt-5 hidden flex-wrap items-center gap-1 rounded-xl border border-hd-gold/25 bg-[#141A24] p-1.5 sm:flex lg:hidden">
+      {links.map(tab => tabButton(tab, "tablet"))}
+      {owner && <div className="ml-auto">{newButton}</div>}
+    </nav>
+    <nav aria-label={w("Mobile navigation", "Navegación móvil")} className="fixed inset-x-0 bottom-0 z-30 flex justify-around gap-0.5 border-t border-hd-gold/30 bg-[#10151F]/95 px-1 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
+      {links.map(tab => tabButton(tab, "mobile"))}
     </nav>
   </>;
 }
@@ -45,7 +62,7 @@ function Tile({ icon: Icon, title, detail, onClick }: { icon: typeof Truck; titl
   return <button type="button" onClick={onClick} className="group flex min-h-[120px] flex-col items-start rounded-[20px] border border-hd-gold/35 bg-gradient-to-br from-[#1C2532] to-[#121720] p-4 text-left shadow-lg transition hover:border-hd-gold active:scale-[.98]"><Icon className="size-7 text-hd-gold-hi" /><span className="mt-auto flex w-full items-center justify-between gap-2 pt-3 font-semibold">{title}<ChevronRight className="size-4 shrink-0 text-[#C7CCD3]/70" /></span><span className="mt-1 text-xs leading-relaxed text-[#C7CCD3]">{detail}</span></button>;
 }
 
-export function WorkspaceHome({ data, lang, onView, onNew, onCard, onSignoff }: { data: FleetSnapshot; lang: Lang; onView: (v: WorkspaceView) => void; onNew: () => void; onCard: () => void; onSignoff: (id: string) => void }) {
+export function WorkspaceHome({ data, lang, onView, onNew, onCard, onSignoff }: { data: FleetSnapshot; lang: Lang; onView: (v: WorkspaceView) => void; onNew: () => void; onCard: () => void; onSignoff: OpenEvidence }) {
   const w = (en: string, es: string) => workspaceLabel(lang,en,es);
   const owner = data.me.role === "owner";
   const active = data.loads.filter(l => l.status !== "delivered");
@@ -63,7 +80,7 @@ export function WorkspaceHome({ data, lang, onView, onNew, onCard, onSignoff }: 
         </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3">
-        {owner && <Tile icon={Truck} title={w("New Transport","Nuevo transporte")} detail={w("Schedule pickup or delivery","Programar recogida o entrega")} onClick={onNew} />}
+        {owner && <Tile icon={Truck} title={w("Create Shipment / Load","Crear envío / carga")} detail={w("Schedule pickup or delivery","Programar recogida o entrega")} onClick={onNew} />}
         <Tile icon={QrCode} title={w("My QR Card","Mi tarjeta QR")} detail={w("Share my carrier profile","Compartir perfil")} onClick={onCard} />
         <Tile icon={Layers} title={w("My Transports","Mis transportes")} detail={`${active.length} ${w("active","activos")} · ${data.loads.length-active.length} ${w("completed","completados")}`} onClick={() => onView("transports")} />
         {owner ? <Tile icon={MessageSquare} title={w("Messages","Mensajes")} detail={`${data.leads.length} ${w("pending customer requests","solicitudes pendientes")}`} onClick={() => onView("messages")} /> : <Tile icon={UserRound} title={w("Profile","Perfil")} detail={w("Your carrier details","Datos del transportista")} onClick={() => onView("profile")} />}
@@ -74,7 +91,7 @@ export function WorkspaceHome({ data, lang, onView, onNew, onCard, onSignoff }: 
       <Card>
         <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="size-5 text-hd-gold-hi" />{w("Next Pickup","Próxima recogida")}</h2>
         <div className="mt-3 border-t border-hd-gold/15 pt-4">
-          {next ? <><p className="text-lg font-bold">{vehicleLabel(next)}</p><p className="mt-1 text-sm text-[#C7CCD3]">{next.originCity}, {next.originState} → {next.destCity}, {next.destState}</p><p className="mt-1 text-sm text-hd-gold-hi">{next.pickupDate} {next.pickupStart}</p><button className={cn(action,"mt-4 w-full")} onClick={() => onSignoff(next.id)} type="button"><FileSignature className="size-4" />{w("Open inspection","Abrir inspección")}</button></> : <><div className="flex items-center gap-4"><div className="flex-1"><p className="font-semibold">{w("No upcoming pickups","No hay recogidas próximas")}</p><p className="mt-1 text-sm text-[#C7CCD3]">{w(owner ? "Create a transport to schedule your next pickup." : "Assigned pickups will appear here.",owner ? "Crea un transporte para programar tu próxima recogida." : "Las recogidas asignadas aparecerán aquí.")}</p></div><img src="/images/escalade-featured.webp" alt="" className="h-20 w-28 rounded-xl object-cover" /></div>{owner && <GoldButton className="mt-4 h-12 text-[15px]" onClick={onNew}><Plus className="size-5" />{w("New Transport","Nuevo transporte")}</GoldButton>}</>}
+          {next ? <><p className="text-lg font-bold">{vehicleLabel(next)}</p><p className="mt-1 text-sm text-[#C7CCD3]">{next.originCity}, {next.originState} → {next.destCity}, {next.destState}</p><p className="mt-1 text-sm text-hd-gold-hi">{next.pickupDate} {next.pickupStart}</p><button className={cn(action,"mt-4 w-full")} onClick={() => onSignoff(next.id, "pickup")} type="button"><FileSignature className="size-4" />{w("Pickup photos & signature","Fotos y firma de recogida")}</button></> : <><div className="flex items-center gap-4"><div className="flex-1"><p className="font-semibold">{w("No upcoming pickups","No hay recogidas próximas")}</p><p className="mt-1 text-sm text-[#C7CCD3]">{w(owner ? "Create a transport to schedule your next pickup." : "Assigned pickups will appear here.",owner ? "Crea un transporte para programar tu próxima recogida." : "Las recogidas asignadas aparecerán aquí.")}</p></div><img src="/images/escalade-featured.webp" alt="" className="h-20 w-28 rounded-xl object-cover" /></div>{owner && <GoldButton className="mt-4 h-12 text-[15px]" onClick={onNew}><Plus className="size-5" />{w("Create Shipment / Load","Crear envío / carga")}</GoldButton>}</>}
         </div>
       </Card>
       {owner && <button type="button" onClick={() => onView("directory")} className="flex items-center gap-3 rounded-[20px] border border-hd-gold/30 bg-[#141A24] p-4 text-left"><ContactRound className="size-7 text-hd-gold-hi" /><span className="flex-1"><span className="block font-semibold">{w("Customer Directory","Directorio de clientes")}</span><span className="block text-sm text-[#C7CCD3]">{w("Contacts and transport history","Contactos e historial")}</span></span><ChevronRight className="size-5 text-hd-gold-hi"/></button>}
@@ -83,7 +100,7 @@ export function WorkspaceHome({ data, lang, onView, onNew, onCard, onSignoff }: 
   </section>;
 }
 
-export function WorkspaceTransports({ data, lang, draft, onNew, onDiscard, onSignoff, onInvoice, onView }: { data: FleetSnapshot; lang: Lang; draft: TransportDraft | null; onNew: () => void; onDiscard: () => void; onSignoff: (id: string) => void; onInvoice: (id: string) => void; onView: (v: WorkspaceView) => void }) {
+export function WorkspaceTransports({ data, lang, draft, onNew, onDiscard, onSignoff, onInvoice, onView }: { data: FleetSnapshot; lang: Lang; draft: TransportDraft | null; onNew: () => void; onDiscard: () => void; onSignoff: OpenEvidence; onInvoice: (id: string) => void; onView: (v: WorkspaceView) => void }) {
   const w = (en: string, es: string) => workspaceLabel(lang,en,es);
   const owner = data.me.role === "owner";
   const [filter, setFilter] = useState<"active"|"drafts"|"completed">("active");
@@ -91,12 +108,12 @@ export function WorkspaceTransports({ data, lang, draft, onNew, onDiscard, onSig
   const done = data.loads.filter(l => l.status === "delivered");
   const list = filter === "active" ? active : done;
   return <section className="mt-6">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-[30px] font-bold">{w("Transports","Transportes")}</h1>{owner && <GoldButton className="h-11 w-auto text-sm" onClick={onNew}><Plus className="size-5" />{w("New Transport","Nuevo transporte")}</GoldButton>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-[30px] font-bold">{w("Transports","Transportes")}</h1>{owner && <GoldButton className="h-11 w-auto text-sm" onClick={onNew}><Plus className="size-5" />{w("Create Shipment / Load","Crear envío / carga")}</GoldButton>}</div>
     <div className="mt-4 flex rounded-full border border-hd-gold/25 bg-[#141A24] p-1">
       {([{id:"active", label:w("Active","Activos"), count:active.length},...(owner ? [{id:"drafts",label:w("Drafts","Borradores"),count:draft ? 1 : 0}] : []),{id:"completed",label:w("Completed","Completados"),count:done.length}] as const).map(tab => <button key={tab.id} aria-pressed={filter === tab.id} className={cn("flex-1 rounded-full px-2 py-2.5 text-xs font-semibold sm:text-sm", filter === tab.id ? "bg-hd-gold/20 text-hd-gold-hi" : "text-[#C7CCD3]")} type="button" onClick={() => setFilter(tab.id as typeof filter)}>{tab.label} ({tab.count})</button>)}
     </div>
     {filter === "drafts" ? <div className="mt-4">{draft ? <Card><p className="font-semibold">{[draft.values.year,draft.values.make,draft.values.model].filter(Boolean).join(" ") || w("Unsaved transport","Transporte sin enviar")}</p><p className="mt-1 text-sm text-[#C7CCD3]">{draft.values.originCity || "—"} → {draft.values.destCity || "—"}</p><p className="mt-1 text-xs text-[#C7CCD3]">{w("Draft in this browser tab","Borrador en esta pestaña")}</p><div className="mt-4 flex flex-wrap gap-2"><GoldButton className="h-11 w-auto text-sm" onClick={onNew}>{w("Resume draft","Continuar borrador")}</GoldButton><button type="button" className={action} onClick={onDiscard}>{w("Discard draft","Descartar borrador")}</button></div></Card> : <Card className="py-10 text-center"><Layers className="mx-auto size-10 text-hd-gold-hi" /><p className="mt-3 font-semibold">{w("No drafts","No hay borradores")}</p><p className="mt-1 text-sm text-[#C7CCD3]">{w("Your unfinished transport will appear here.","Tu transporte sin terminar aparecerá aquí.")}</p></Card>}</div> :
-      list.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">{list.map(load => <Card key={load.id}><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-mono text-hd-gold-hi">{load.reference}</p><h2 className="mt-1 text-lg font-bold">{vehicleLabel(load)}</h2></div><Badge tone={load.status === "delivered" ? "success" : "gold"}>{translate(lang,load.status)}</Badge></div><p className="mt-3 text-sm">{load.originCity}, {load.originState} → {load.destCity}, {load.destState}</p>{(load.originStreet || load.destStreet) && <p className="mt-1 text-xs text-[#C7CCD3]">{[load.originStreet,load.destStreet].filter(Boolean).join(" → ")}</p>}<p className="mt-1 text-sm text-[#C7CCD3]">{load.pickupDate} → {load.deliveryDate}</p><div className="mt-3 flex flex-wrap gap-2 text-xs text-[#C7CCD3]"><span>{w("Pickup","Recogida")}: {load.pickup.photos.length} {w("photos","fotos")}{load.pickup.signedAt ? " · ✓" : ""}</span><span>{w("Delivery","Entrega")}: {load.delivery.photos.length} {w("photos","fotos")}{load.delivery.signedAt ? " · ✓" : ""}</span></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" className={action} onClick={() => onSignoff(load.id)}><FileSignature className="size-4" />{w("Inspection / BOL","Inspección / BOL")}</button>{owner && <button type="button" className={action} onClick={() => onInvoice(load.id)}>{w("Invoice","Factura")}</button>}<button type="button" className={action} onClick={() => onView("dispatch")}>{w("Dispatch","Despacho")}</button></div></Card>)}</div> : <Card className="mt-4 py-12 text-center"><Truck className="mx-auto size-12 text-hd-gold-hi" /><h2 className="mt-4 font-semibold">{filter === "completed" ? w("No completed transports","No hay transportes completados") : w("No active transports","No hay transportes activos")}</h2><p className="mt-2 text-sm text-[#C7CCD3]">{w("Scheduled and in-transit vehicles appear here.","Los vehículos programados y en tránsito aparecen aquí.")}</p>{owner && filter === "active" && <GoldButton className="mx-auto mt-5 h-12 max-w-[230px] text-sm" onClick={onNew}><Plus className="size-5" />{w("New Transport","Nuevo transporte")}</GoldButton>}</Card>}
+      list.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">{list.map(load => <Card key={load.id}><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-mono text-hd-gold-hi">{load.reference}</p><h2 className="mt-1 text-lg font-bold">{vehicleLabel(load)}</h2></div><Badge tone={load.status === "delivered" ? "success" : "gold"}>{translate(lang,load.status)}</Badge></div><p className="mt-3 text-sm">{load.originCity}, {load.originState} → {load.destCity}, {load.destState}</p>{(load.originStreet || load.destStreet) && <p className="mt-1 text-xs text-[#C7CCD3]">{[load.originStreet,load.destStreet].filter(Boolean).join(" → ")}</p>}<p className="mt-1 text-sm text-[#C7CCD3]">{load.pickupDate} → {load.deliveryDate}</p><div className="mt-3"><EvidenceActions load={load} lang={lang} onOpen={onSignoff} /></div><div className="mt-4 flex flex-wrap gap-2">{owner && <button type="button" className={action} onClick={() => onInvoice(load.id)}>{w("Invoice","Factura")}</button>}<button type="button" className={action} onClick={() => onView("dispatch")}>{w("Dispatch","Despacho")}</button></div></Card>)}</div> : <Card className="mt-4 py-12 text-center"><Truck className="mx-auto size-12 text-hd-gold-hi" /><h2 className="mt-4 font-semibold">{filter === "completed" ? w("No completed transports","No hay transportes completados") : w("No active transports","No hay transportes activos")}</h2><p className="mt-2 text-sm text-[#C7CCD3]">{w("Scheduled and in-transit vehicles appear here.","Los vehículos programados y en tránsito aparecen aquí.")}</p>{owner && filter === "active" && <GoldButton className="mx-auto mt-5 h-12 max-w-[230px] text-sm" onClick={onNew}><Plus className="size-5" />{w("Create Shipment / Load","Crear envío / carga")}</GoldButton>}</Card>}
   </section>;
 }
 
@@ -122,3 +139,4 @@ export function WorkspaceMessages({ data, lang, children }: { data: FleetSnapsho
   const w = (en: string, es: string) => workspaceLabel(lang,en,es);
   return <section className="mt-6"><h1 className="text-[30px] font-bold">{w("Messages & Requests","Mensajes y solicitudes")}</h1><p className="mt-2 text-sm text-[#C7CCD3]">{w("Direct requests received from your QR card. Reply by phone or email.","Solicitudes de tu tarjeta QR. Responde por teléfono o correo.")}</p>{data.leads.length ? children : <Card className="mt-4 py-12 text-center"><MessageSquare className="mx-auto size-12 text-hd-gold-hi"/><p className="mt-4 font-semibold">{w("No pending direct requests","No hay solicitudes pendientes")}</p><p className="mt-2 text-sm text-[#C7CCD3]">{w("When someone uses your business card to request transport, it arrives here.","Las solicitudes de transporte de tu tarjeta aparecen aquí.")}</p></Card>}<Link to="/operator" className={cn(action,"mt-4")}>{w("Open booking request console","Abrir consola de solicitudes")}<ChevronRight className="size-4"/></Link></section>;
 }
+
