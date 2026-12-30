@@ -27,6 +27,7 @@ import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
 import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
 import { freightSummary } from "@/lib/shipment-creation";
+import { MaintenanceWorkspace } from "@/components/hd/fleet/maintenance";
 
 const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
 const compactSelect = "h-9 rounded-[10px] text-[14px]";
@@ -226,6 +227,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "messages" && owner && <WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages>}
           {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} />}
+          {view === "maintenance" && owner && <MaintenanceWorkspace user={user} lang={lang} onEquipment={() => setView("dispatch")} />}
           {view === "dispatch" && <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div>
