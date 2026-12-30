@@ -69,10 +69,10 @@ function ShareLocation({user,row,lang}:{user:User;row:TrackingRow;lang:Lang}) {
   </div>;
 }
 type RoadState={road?:PlannedRoad;error?:string;signature:string};
-export function TrackingCenter({user,lang,onMessages}:{user:User;lang:Lang;onMessages?:(key:string)=>void}) {
+export function TrackingCenter({user,lang,onMessages,initialKey}:{user:User;lang:Lang;onMessages?:(key:string)=>void;initialKey?:string}) {
   const t=(en:string,es:string)=>lang==="es"?es:en;
   const query=useTracking(user),rows=query.data?.rows??[];
-  const [selected,setSelected]=useState(""),[search,setSearch]=useState(""),[roads,setRoads]=useState<Record<string,RoadState>>({});
+  const [selected,setSelected]=useState(initialKey??""),[search,setSearch]=useState(""),[roads,setRoads]=useState<Record<string,RoadState>>({});
   const visible=rows.filter(r=>[r.reference,r.vehicle,place(r.pickup),place(r.delivery)].join(" ").toLowerCase().includes(search.toLowerCase()));
   const focused=visible.find(r=>r.key===selected)??visible[0];
   const roadSignature=focused?JSON.stringify([focused.pickup,focused.delivery]):"";
