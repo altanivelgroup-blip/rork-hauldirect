@@ -63,6 +63,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [form, setForm] = useState<"load" | "truck" | "trailer" | null>(() => initialCreate ? "load" : null);
+  const [editingUnit, setEditingUnit] = useState<FleetUnit | undefined>();
   const [signoffId, setSignoffId] = useState("");
   const [quickEvidenceOpen,setQuickEvidenceOpen]=useState(false);
   const [signoffPhase, setSignoffPhase] = useState<Phase>("pickup");
@@ -133,6 +134,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
   const billing = data?.loads.find((l) => l.id === invoiceLoadId);
   const closeForm = () => {
     setForm(null);
+    setEditingUnit(undefined);
     setLeadId("");
   };
   const addTruck = () => {
@@ -239,7 +241,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "tracking" && <TrackingCenter user={user} lang={lang} initialKey={trackingFocus} onMessages={key => { setMessageFocus(key); setView("messages"); }} />}
           {view === "messages" && <><MessageCenter user={user} lang={lang} initialKey={messageFocus}/>{owner && <details className="mt-5 rounded-xl border border-hd-gold/25 p-4"><summary className="cursor-pointer font-semibold">{w("Customer transport requests","Solicitudes de clientes")} ({data.leads.length})</summary><WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages></details>}</>}
-          {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} />}
+          {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} onAddUnit={owner ? kind => {setError("");setEditingUnit(undefined);setForm(kind);} : undefined} onEditUnit={owner ? unit => {setError("");setEditingUnit(unit);setForm(unit.kind);} : undefined} />}
           {view === "maintenance" && owner && <MaintenanceWorkspace user={user} lang={lang} />}
           {view === "dispatch" && <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -317,9 +319,9 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
             </aside>
           </div>
           </>}
-          <Drawer open={form === "truck" || form === "trailer"} title={t("addUnit")} onClose={closeForm}>
+          <Drawer open={form === "truck" || form === "trailer"} title={editingUnit ? w("Edit equipment","Editar equipo") : t("addUnit")} onClose={closeForm}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
-            {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={closeForm} />}
+            {(form === "truck" || form === "trailer") && <UnitForm key={editingUnit?.id ?? form} snapshot={data} kind={form} fixedKind existing={editingUnit} lang={lang} t={t} act={act} onDone={closeForm} />}
           </Drawer>
           <Drawer open={Boolean(billing)} title={t("invoice")} onClose={() => setInvoiceLoadId("")}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}

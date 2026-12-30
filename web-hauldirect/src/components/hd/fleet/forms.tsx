@@ -247,6 +247,8 @@ export function UnitForm({
   snapshot,
   kind: initial,
   fixedKind = false,
+  existing,
+  lang = "en",
   t,
   act,
   onDone,
@@ -254,23 +256,26 @@ export function UnitForm({
   snapshot: FleetSnapshot;
   kind: "truck" | "trailer";
   fixedKind?: boolean;
+  existing?: FleetUnit;
+  lang?: Lang;
   t: T;
   act: Act;
   onDone: () => void;
 }) {
-  const [v, setV] = useState<ShipmentValues>({ kind: initial });
+  const [v, setV] = useState<ShipmentValues>({ kind: initial, ...existing?.details, unitNumber:existing?.unitNumber ?? "", specs:existing?.specs ?? "", driverId:existing?.driverId ?? "" });
+  const w = (en:string,es:string) => workspaceLabel(lang,en,es);
   const [busy, setBusy] = useState(false);
   const set = (key: string, value: string) => setV((old) => ({ ...old, [key]: value }));
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    const ok = await act({ ...v, action: "addUnit" });
+    const ok = await act({ ...v, specs:v.specs || [v.year,v.make,v.model,v.trailerType].filter(Boolean).join(" "), action: existing ? "editUnit" : "addUnit", ...(existing ? {id:existing.id} : {}) });
     setBusy(false);
     if (ok) onDone();
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      {!fixedKind && <Field id="kind" label={t("equipment")}>
+      {!fixedKind && !existing && <Field id="kind" label={t("equipment")}>
         <SelectInput id="kind" value={v.kind} onChange={(e) => set("kind", e.target.value)}>
           <option value="truck">{t("truck")}</option>
           <option value="trailer">{t("trailer")}</option>
@@ -282,7 +287,20 @@ export function UnitForm({
       <Field id="specs" label={t("specs")}>
         <TextInput id="specs" maxLength={120} value={v.specs ?? ""} onChange={(e) => set("specs", e.target.value)} />
       </Field>
-      {v.kind === "truck" && (
+      <p className="text-sm text-[#C7CCD3]">{w("Only the unit number is required. Add details when available.","Solo se requiere el número de unidad. Agrega detalles cuando estén disponibles.")}</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {([
+          ["make","Make","Marca"],["model","Model","Modelo"],["year","Year","Año"],
+          ...(v.kind === "truck" ? [["truckType","Truck type","Tipo de camión"],["rearWheelSetup","Rear wheel setup","Ruedas traseras"],["fuelType","Fuel type","Combustible"],["mpgEmpty","MPG empty","MPG vacío"],["mpgLoaded","MPG loaded","MPG cargado"],["mpgTowing","MPG towing","MPG remolcando"],["tankGallons","Tank size (gal)","Tanque (gal)"],["odometer","Odometer","Odómetro"]] : [["trailerType","Trailer type","Tipo de remolque"],["carCapacity","Vehicle capacity (if applicable)","Capacidad de vehículos"]]),
+          ["vin","VIN","VIN"],["plate","Plate","Matrícula"],["registrationState","Registration state","Estado de registro"],["registrationType","Registration type","Tipo de registro"],["registrationExpiration","Registration expiration","Vencimiento de registro"],["inspectionExpiration","Inspection expiration","Vencimiento de inspección"],["notes","Notes","Notas"]
+        ]).map(([key,en,es]) => <Field key={key} id={key} label={w(en,es)}>
+          {key==="rearWheelSetup" || key==="fuelType" || key==="registrationType" ? <SelectInput id={key} value={v[key] ?? ""} onChange={e=>set(key,e.target.value)}>
+            <option value="">—</option>
+            {(key==="rearWheelSetup" ? ["Single Rear Wheel","Dually"] : key==="fuelType" ? ["Diesel","Gas","Electric","Other"] : ["Standard","Permanent"]).map(option=><option key={option} value={option}>{option}</option>)}
+          </SelectInput> : <TextInput id={key} type={key.endsWith("Expiration") ? "date" : "text"} maxLength={key==="notes"?1000:120} value={v[key] ?? ""} onChange={e=>set(key,e.target.value)} />}
+        </Field>)}
+      </div>
+      {(
         <Field id="unitDriver" label={t("defaultDriver")}>
           <SelectInput id="unitDriver" value={v.driverId ?? ""} onChange={(e) => set("driverId", e.target.value)}>
             <option value="">—</option>
@@ -291,7 +309,7 @@ export function UnitForm({
         </Field>
       )}
       <GoldButton type="submit" loading={busy}>
-        {t("add")}
+        {existing ? w("Save changes","Guardar cambios") : t("add")}
       </GoldButton>
     </form>
   );

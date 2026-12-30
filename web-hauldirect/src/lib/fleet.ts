@@ -1,5 +1,6 @@
 // Shared shapes for the Shipper & Self-Dispatch dashboard. The iOS app decodes the same JSON.
 
+import type { EquipmentDetails } from "@/lib/equipment-profile";
 import type { CarrierProfile, Contact, Invoice, Lead, Sending } from "@/lib/billing";
 
 export const EQUIPMENT = ["wedge3", "gooseneck40", "hotshot", "dryvan", "semi"] as const;
@@ -22,6 +23,7 @@ export type FleetUnit = {
   status: "available" | "maintenance";
   driverId: string;
   onLoad: boolean;
+  details?: EquipmentDetails;
 };
 
 export type FleetLoad = {

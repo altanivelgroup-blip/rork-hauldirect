@@ -1,3 +1,4 @@
+import { EQUIPMENT_DETAIL_FIELDS, equipmentDetails } from "@/lib/equipment-profile";
 import { DATE_PATTERN, TIME_PATTERN } from "@/lib/haul";
 import { FREIGHT_CATEGORIES, FREIGHT_NUMBERS, kindOf, VIN_PATTERN } from "@/lib/shipment-creation";
 import type { DriverProfile } from "@/lib/haul";
@@ -44,6 +45,7 @@ export async function authorizeFleet(
 }
 
 function toUnit(doc: FsDoc, loads: FleetLoad[]): FleetUnit {
+  const details = Object.fromEntries(EQUIPMENT_DETAIL_FIELDS.filter(key => str(doc,key)).map(key => [key, str(doc,key)]));
   return {
     id: doc.id,
     kind: str(doc, "kind") === "trailer" ? "trailer" : "truck",
@@ -51,6 +53,7 @@ function toUnit(doc: FsDoc, loads: FleetLoad[]): FleetUnit {
     specs: str(doc, "specs"),
     status: str(doc, "status") === "maintenance" ? "maintenance" : "available",
     driverId: str(doc, "driverId"),
+    ...(Object.keys(details).length ? {details} : {}),
     onLoad: loads.some((load) => load.truckId === doc.id && load.status !== "delivered"),
   };
 }
@@ -315,23 +318,30 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
     });
     return;
   }
-  if (action === "addUnit") {
-    const kind = body.kind === "trailer" ? "trailer" : "truck";
+  if (action === "addUnit" || action === "editUnit") {
+    const editing = action === "editUnit";
+    if (editing && !/^[A-Za-z0-9_-]{1,100}$/.test(id)) invalid("Unknown unit.");
+    const existing = editing ? await fsGet(account, UNITS, id) : null;
+    if (editing && !existing) throw new DispatchError("That unit isn't on the roster.", "not_found", 404);
+    const kind = existing ? (str(existing, "kind") === "trailer" ? "trailer" : "truck") : body.kind === "trailer" ? "trailer" : "truck";
     const unitNumber = text(body, "unitNumber", 20);
     if (!unitNumber) invalid("Enter a unit number.");
     const units = await fsList(account, UNITS, 200);
-    if (units.some((u) => str(u, "kind") === kind && str(u, "unitNumber").toLowerCase() === unitNumber.toLowerCase())) {
-      invalid("That unit number is already on the roster.");
+    if (units.some((u) => (!editing || u.id !== id) && str(u, "kind") === kind && str(u, "unitNumber").toLowerCase() === unitNumber.toLowerCase())) invalid("That unit number is already on the roster.");
+    const driverId = text(body, "driverId", 100);
+    if (driverId && driverId !== OWNER_DRIVER && driverId !== (existing ? str(existing,"driverId") : "") && !(await listDrivers(account)).some(d => d.id === driverId && d.active)) invalid("Choose an active driver.");
+    let details: ReturnType<typeof equipmentDetails>;
+    try { details = equipmentDetails(body, kind); } catch (e) { invalid(e instanceof Error ? e.message : "Check equipment details."); }
+    const fields = { unitNumber, specs: text(body, "specs", 120), driverId, ...details };
+    if (existing) {
+      await withTx(account, async tx => {
+        const doc = await tx.get(UNITS,id);
+        if (!doc) throw new DispatchError("That unit isn't on the roster.", "not_found",404);
+        tx.patch(UNITS,id,fields,existing.updateTime);
+      });
+    } else {
+      await fsCreate(account, UNITS, { ...fields, kind, status:"available", testRun:testRunOf(body), createdAt:new Date().toISOString() });
     }
-    await fsCreate(account, UNITS, {
-      kind,
-      unitNumber,
-      specs: text(body, "specs", 120),
-      status: "available",
-      driverId: text(body, "driverId", 100),
-      testRun: testRunOf(body),
-      createdAt: new Date().toISOString(),
-    });
     return;
   }
   if (action === "unitStatus") {
