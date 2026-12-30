@@ -3,8 +3,9 @@
 This separate Firebase Cloud Functions codebase is stacked on the Phase 6
 checkpoint; it does not change the Operator web app, Vercel deployment, existing
 Firebase rules, VelozOS, Veloz SOS or native APK. No real customer or shipment
-data is accessed by this endpoint. It reads only one exact allowed driver's
-identity, twice, and does not write anything.
+data is accessed by this endpoint. The deployed identity endpoint reads only one exact allowed driver's
+identity, twice, and does not write anything. The additional assignment
+function below remains a separately gated draft.
 
 ## Scope and release hold
 - Function: `hauldirectDriverIdentity`, region `us-central1`, project pinned to
@@ -57,7 +58,7 @@ may use a newer Node version; deploy runtime is pinned to Node 22.
    matches. Keep all existing Vercel pilot flags disabled.
 3. Deploy ONLY the named independent function after explicit approval:
 ```sh
-npx firebase-tools deploy --only functions:hauldirectDriverIdentity --project hauldirect-16e5a --config firebase.json
+npx firebase-tools deploy --only functions:hauldirect-driver-pilot:hauldirectDriverIdentity --project hauldirect-16e5a --config firebase.json
 ```
    If deployment requests a changed billing plan, wider IAM role, deletion
    of another function, unrelated resource creation, or a different project,
@@ -76,3 +77,41 @@ npx firebase-tools deploy --only functions:hauldirectDriverIdentity --project ha
 6. Rollback by setting the identity flag to 0 and redeploying just this
    function, or remove only this function after the owner authorizes deletion.
    No data deletion and no changes to production Vercel or Firebase rules.
+
+## Independent Phase 3 assignment checkpoint (draft, not deployed)
+
+The successful live identity checkpoint is commit `b37d59e06d794a8619c65e9e02776841ed055de0`.
+The additional `hauldirectDriverAssignments` HTTPS function ports the approved
+Phase 3 read-only projection from Phase 6 commit
+`7cd694cef939addb195a55890c084e0275833d6f` without editing the web handler or
+the already verified identity function. It uses the same Firebase ID token,
+revocation and exact profile gate; an independent flag and fixture allowlist
+are mandatory. A second identity check and fresh load read deny observed
+reassignment, revocation, deactivation and deletion. It reads only explicitly
+allowed `fleetLoads` documents marked `testRun=dispatch-preview` and created
+by the explicitly configured test operator email, assigned to the unique test
+driver profile. No native transport change, customer data, broad queries,
+writes, evidence files, messages, GPS, billing or other project is involved.
+No real fixture is created automatically.
+
+- Keep `HD_DRIVER_ASSIGNMENTS_ENABLED=0` until explicit authorization for
+  dedicated, synthetic shipment fixtures and their exact IDs.
+- Separate settings: `HD_DRIVER_ASSIGNMENT_TEST_OPERATOR_EMAIL`,
+  `HD_DRIVER_ASSIGNMENT_TEST_LOAD_IDS` (1–20 exact unique IDs). Existing
+  identity allow/exclude settings remain required.
+- The response uses the existing version 1 `phase3_read_only` native
+  projection. The existing native app still uses the protected Vercel
+  preflight and must **not** be rebuilt from this checkpoint.
+- Offline tests use synthetic fixtures. To verify the actual decoder from the
+  separately scoped Driver clone at
+  `2823dff9da703bb0cbdd6b030e7ea6f54499b0d4`, specify its checked-out
+  `expo/hauldirect/connection.ts`:
+  `HD_NATIVE_PHASE6_SOURCE=/absolute/path/to/connection.ts npm test`.
+  Without that source, the optional cross-repository test is skipped.
+- Review the separate draft and verify credentials, fixture scope and relevant
+  function-specific CLI selector before deploying only the new function.
+  Never redeploy the working identity or unrelated functions just to migrate
+  this endpoint. After deployment, verify disabled/unauthenticated states,
+  then empty/assigned/reassigned cases with designated synthetic fixtures only.
+- Phase 4 evidence/PDF and Phase 5 message/GPS adapters are not implemented
+  here. Keep operational writes disabled, and verify them before an APK build.
