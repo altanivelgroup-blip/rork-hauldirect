@@ -98,6 +98,7 @@ export type FleetKpis = {
 
 export type FleetSnapshot = {
   equipmentVersion?: 1;
+  documentsVersion?: 1;
   me: { role: "owner" | "driver"; driverId: string; name: string };
   units: FleetUnit[];
   loads: FleetLoad[];

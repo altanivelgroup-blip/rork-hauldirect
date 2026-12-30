@@ -6,6 +6,7 @@ import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, ratePerMileCents } from "@/lib/
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
 import { INVOICES, LEADS, autoSend, contactFields, deleteTestBilling, ensureInvoice, markPaid, readProfile, saveProfile, sendInvoice, sending, setLeadStatus, toInvoice, toLead } from "@/server/billing";
 import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, missingEvidenceForAdvance, photoEvidenceConfirmed, evidenceConfirmationIssue } from "@/lib/evidence";
+import { fleetDocumentReady } from "@/lib/fleet-documents";
 import { signoffs, toLoad } from "@/server/fleet-load";
 import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
 import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
@@ -79,6 +80,7 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
     const mine = new Set(loads.filter(load=>load.status !== "delivered").map((load) => load.truckId));
     return {
       equipmentVersion: 1,
+      documentsVersion: 1,
       me: { role: "driver", driverId: user.driver.id, name: user.driver.name },
       units: units.filter((unit) => mine.has(unit.id) || unit.driverId === user.driver.id),
       loads,
@@ -101,6 +103,7 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
   const miles = rated.reduce((sum, l) => sum + l.loadedMiles + l.deadheadMiles, 0);
   return {
     equipmentVersion: 1,
+      documentsVersion: 1,
     me: { role: "owner", driverId: OWNER_DRIVER, name: user.email },
     units,
     loads: all,
@@ -449,4 +452,16 @@ export async function fleetFileKey(account: Account, user: FleetUser, id: string
   const all = signoffs(doc);
   const keys = [all.pickup, all.delivery].flatMap((s) => [s.signatureKey, ...s.photos.map((p) => p.key)]);
   return key && keys.includes(key) ? key : null;
+}
+
+// The PDF is rendered from the same private evidence as the operational shipment.
+// No document write, public URL, or test shipment is created by this read.
+export async function fleetDocumentLoad(account: Account, user: FleetUser, id: string, phase: Phase) {
+  const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
+  if (!doc || (user.role === "driver" && str(doc, "driverId") !== user.driver.id))
+    throw new DispatchError("That load isn't available.", "not_found", 404);
+  const load = toLoad(doc);
+  if (!fleetDocumentReady(load, phase))
+    throw new DispatchError("Complete and sign the required evidence before opening this document.", "document_locked", 409);
+  return load;
 }

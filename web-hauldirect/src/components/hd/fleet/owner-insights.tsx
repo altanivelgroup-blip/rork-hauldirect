@@ -9,7 +9,8 @@ import type { OpenEvidence } from "@/components/hd/fleet/evidence";
 import { operatorFetch } from "@/components/hd/operator-shell";
 import { useTracking } from "@/components/hd/tracking/center";
 import { money } from "@/lib/fleet";
-import type { FleetSnapshot } from "@/lib/fleet";
+import { fleetDocumentReady, MAX_FLEET_PDF_BYTES } from "@/lib/fleet-documents";
+import type { FleetLoad, Phase, FleetSnapshot } from "@/lib/fleet";
 import type { Lang } from "@/lib/fleet-i18n";
 import type { TransportRequestRecord } from "@/lib/transport-request";
 import type { MessageSnapshot } from "@/lib/tracking/messages";
@@ -54,6 +55,26 @@ export function CompletedRequestLoads({user,lang}:{user:User;lang:Lang}) {
   if(!rows.length)return null;
   return <section className="mt-5"><h2 className="mb-3 font-bold">{w("Delivered transport requests","Solicitudes entregadas")} ({rows.length})</h2><div className="grid gap-3 md:grid-cols-2">{rows.map(row=><Card key={row.id}><p className="font-mono text-xs text-hd-gold-hi">{row.reference}</p><h3 className="my-2 font-bold">{row.vehicleYear} {row.vehicleMake} {row.vehicleModel}</h3><Badge tone="success">{w("Delivered","Entregado")}</Badge><p className="mt-2 text-sm text-[#C7CCD3]">{row.pickupPlace||row.pickupZip} → {row.deliveryPlace||row.deliveryZip}</p><Link to="/operator/jobs/$id" params={{id:row.id}} className={"mt-4 "+action}>{w("Open transport & documents","Abrir transporte y documentos")}</Link></Card>)}</div><h2 className="mt-6 font-bold">{w("Delivered self-dispatch loads","Cargas propias entregadas")}</h2></section>;
 }
+function SignedDocumentActions({load,user,lang}:{load:FleetLoad;user:User;lang:Lang}) {
+  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const w=(en:string,es:string)=>workspaceLabel(lang,en,es);
+  async function download(phase:Phase) {
+    if(busy||!fleetDocumentReady(load,phase))return;
+    setBusy(true);setError("");
+    try {
+      const token=await user.getIdToken();
+      const res=await fetch("/api/fleet/file?id="+encodeURIComponent(load.id)+"&document="+phase,{headers:{Authorization:"Bearer "+token,Accept:"application/pdf"},cache:"no-store",redirect:"error"});
+      if(!res.ok||res.headers.get("content-type")?.split(";")[0]!=="application/pdf"||Number(res.headers.get("content-length")||0)>MAX_FLEET_PDF_BYTES)throw new Error("unavailable");
+      const bytes=await res.arrayBuffer();
+      if(bytes.byteLength>MAX_FLEET_PDF_BYTES||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw new Error("invalid");
+      const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+      try {const a=document.createElement("a");a.href=url;a.download=(load.reference.replace(/[^A-Za-z0-9_-]/g,"")||"shipment")+"-"+(phase==="pickup"?"BOL":"POD")+".pdf";document.body.append(a);a.click();a.remove();}
+      finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    } catch {setError(w("Signed document unavailable. Check evidence and retry.","Documento firmado no disponible. Revisa la evidencia e inténtalo de nuevo."));}
+    finally {setBusy(false);}
+  }
+  return <div className="mt-3 flex flex-wrap gap-2">{(["pickup","delivery"] as const).map(phase=>fleetDocumentReady(load,phase)?<button key={phase} disabled={busy} className={action} onClick={()=>void download(phase)}><FileText className="size-4"/>{phase==="pickup"?w("Download BOL","Descargar BOL"):w("Download POD","Descargar POD")}</button>:null)}{error&&<p role="alert" className={reportError}>{error}</p>}</div>;
+}
 export function OwnerDocuments({data,user,lang,onEvidence}:{data:FleetSnapshot;user:User;lang:Lang;onEvidence:OpenEvidence}) {
   const w=(en:string,es:string)=>workspaceLabel(lang,en,es),{query,rows}=useRequestLoads(user);
   const history=useOperatorRequests(user);
@@ -65,7 +86,7 @@ export function OwnerDocuments({data,user,lang,onEvidence}:{data:FleetSnapshot;u
   const closed=completed.filter(row=>matches([row.reference,row.vehicleYear,row.vehicleMake,row.vehicleModel,row.vin].join(" ")));
   return <section className="mt-5"><h1 className={title}>{w("BOL Documents","Documentos BOL")}</h1><p className="mt-1 text-sm text-[#C7CCD3]">{w("Pickup BOL evidence, delivery POD evidence, photos and signatures.","Evidencia BOL de recogida y POD de entrega, fotos y firmas.")}</p>
     <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label={w("Search documents","Buscar documentos")} placeholder={w("Reference, vehicle or VIN","Referencia, vehículo o VIN")} className="mt-4 w-full rounded-xl border border-hd-gold/30 bg-[#141A24] px-4 py-3 text-sm"/>
-    <div className="mt-4 grid gap-3 md:grid-cols-2">{loads.map(load=><Card key={load.id}><p className="font-mono text-xs text-hd-gold-hi">{load.reference}</p><h2 className="mt-2 font-bold">{vehicleLabel(load)}</h2><p className="mt-1 text-xs text-[#C7CCD3]">{load.originCity}, {load.originState} → {load.destCity}, {load.destState}</p><div className="mt-4"><EvidenceActions load={load} lang={lang} onOpen={onEvidence}/></div></Card>)}
+    <div className="mt-4 grid gap-3 md:grid-cols-2">{loads.map(load=><Card key={load.id}><p className="font-mono text-xs text-hd-gold-hi">{load.reference}</p><h2 className="mt-2 font-bold">{vehicleLabel(load)}</h2><p className="mt-1 text-xs text-[#C7CCD3]">{load.originCity}, {load.originState} → {load.destCity}, {load.destState}</p><div className="mt-4"><EvidenceActions load={load} lang={lang} onOpen={onEvidence}/>{data.documentsVersion===1&&<SignedDocumentActions load={load} user={user} lang={lang}/>}</div></Card>)}
       {requests.map(row=><Card key={row.key}><p className="font-mono text-xs text-hd-gold-hi">{row.reference}</p><h2 className="mt-2 font-bold">{row.vehicle||row.reference}</h2><p className="mt-1 text-xs text-[#C7CCD3]">{place(row.pickup)} → {place(row.delivery)}</p><Link to="/operator/jobs/$id" params={{id:row.id}} className={"mt-4 "+action}><FileText className="size-4"/>{w("Open job inspections & reports","Abrir inspecciones e informes")}</Link></Card>)}
       {closed.map(row=><Card key={"delivered:"+row.id}><p className="font-mono text-xs text-hd-gold-hi">{row.reference}</p><h2 className="my-2 font-bold">{row.vehicleYear} {row.vehicleMake} {row.vehicleModel}</h2><Badge tone="success">{w("Delivered","Entregado")}</Badge><Link to="/operator/jobs/$id" params={{id:row.id}} className={"mt-4 "+action}><FileText className="size-4"/>{w("Open completed inspection reports","Abrir informes completados")}</Link></Card>)}
     </div>
