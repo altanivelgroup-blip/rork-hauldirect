@@ -25,7 +25,7 @@ function ShareLocation({user,row,lang}:{user:User;row:TrackingRow;lang:Lang}) {
   const current=useRef<Session|null>(null);
   const client=useQueryClient();
   const [running,setRunning]=useState(false),[starting,setStarting]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
-  const request=(session:Session,action:string,extra:Record<string,unknown>={})=>operatorFetch(user,url,{method:"POST",body:JSON.stringify({source:session.row.source,id:session.row.id,session:session.id,action,...extra})});
+  const request=(session:Session,action:string,extra:Record<string,unknown>={})=>operatorFetch<{ok:boolean;applied:boolean;timestampMs:number|null}>(user,url,{method:"POST",body:JSON.stringify({source:session.row.source,id:session.row.id,session:session.id,action,...extra})});
   const detach=(session:Session)=>{
     session.stopping=true;
     if(session.watch!==undefined)navigator.geolocation.clearWatch(session.watch);
@@ -36,10 +36,14 @@ function ShareLocation({user,row,lang}:{user:User;row:TrackingRow;lang:Lang}) {
     const s=current.current;if(!s)return;
     if(s.watch!==undefined)navigator.geolocation.clearWatch(s.watch);
     s.stopping=true;
-    try{await request(s,"stop");current.current=null;setRunning(false);setNotice(t("Location sharing stopped.","Ubicación detenida."));setError("");}
+    try{const ack=await request(s,"stop");current.current=null;setRunning(false);setNotice(ack.applied?t("Location sharing stopped.","Ubicación detenida."):t("This device stopped; its server session was already replaced or unavailable.","Este dispositivo se detuvo; la sesión anterior ya no está disponible."));setError("");}
     catch(e){setError(e instanceof Error?e.message:t("Could not stop on server; no more fixes will be sent. Retry Stop.","No se envían más posiciones. Reintente detener."));}
     void client.invalidateQueries({queryKey:queryKey(user.uid)});
   }
+  useEffect(()=>{
+    const hide=()=>{if(document.visibilityState!=="visible"&&current.current){void stop();}};
+    document.addEventListener("visibilitychange",hide);return()=>document.removeEventListener("visibilitychange",hide);
+  },[user.uid,row.key]);
   async function start() {
     if(!navigator.geolocation){setError(t("This browser does not support GPS.","Este navegador no admite GPS."));return;}
     if(current.current)return;
@@ -47,18 +51,23 @@ function ShareLocation({user,row,lang}:{user:User;row:TrackingRow;lang:Lang}) {
     const s:Session={row,id:crypto.randomUUID(),last:0,busy:false,stopping:false};
     current.current=s;
     try{
+      // Only reserve the server session once the device has granted access and supplied a fix.
+      const first=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:30000}));
+      if(current.current!==s||s.stopping||document.visibilityState!=="visible"){detach(s);return;}
       await request(s,"start");
       if(current.current!==s||s.stopping){await request(s,"stop");return;}
       setRunning(true);
-      setNotice(t("Allow device location access. Keep this page open during the trip.","Permita ubicación. Mantenga esta página abierta durante el viaje."));
-      s.watch=navigator.geolocation.watchPosition(pos=>{
-        if(current.current!==s||s.stopping||s.busy||Date.now()-s.last<20000)return;
+      setNotice(t("Waiting for the first confirmed GPS update. Keep this page visible.","Esperando la primera posición confirmada. Mantenga esta página visible."));
+      const publish=(pos:GeolocationPosition)=>{
+        if(current.current!==s||s.stopping||s.busy||document.visibilityState!=="visible"||Date.now()-s.last<20000)return;
         s.busy=true;s.last=Date.now();
         const c=pos.coords;
-        void request(s,"location",{lat:c.latitude,lng:c.longitude,timestampMs:pos.timestamp,speedMph:c.speed===null?null:c.speed*2.2369362921,headingDegrees:c.heading}).then(()=>{
-          if(current.current===s&&!s.stopping){setNotice(t("GPS update sent at ","GPS enviado a las ")+new Date().toLocaleTimeString());setError("");void client.invalidateQueries({queryKey:queryKey(user.uid)});}
+        void request(s,"location",{lat:c.latitude,lng:c.longitude,timestampMs:pos.timestamp,speedMph:c.speed===null?null:c.speed*2.2369362921,headingDegrees:c.heading}).then(ack=>{
+          if(current.current===s&&!s.stopping&&ack.applied&&ack.timestampMs===pos.timestamp){setNotice(t("GPS update confirmed at ","GPS confirmado a las ")+new Date().toLocaleTimeString());setError("");void client.invalidateQueries({queryKey:queryKey(user.uid)});}
         }).catch(e=>{if(current.current===s&&!s.stopping)setError(e instanceof Error?e.message:t("GPS update failed.","Error al enviar GPS."));}).finally(()=>{s.busy=false});
-      },e=>{if(current.current===s&&!s.stopping){setError(t("GPS unavailable: ","GPS no disponible: ")+e.message);if(e.code===1)void stop();}},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+      };
+      publish(first);
+      s.watch=navigator.geolocation.watchPosition(publish,e=>{if(current.current===s&&!s.stopping){setError(t("GPS unavailable: ","GPS no disponible: ")+e.message);if(e.code===1)void stop();}},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
     }catch(e){detach(s);void request(s,"stop").catch(()=>{});setRunning(false);setError(e instanceof Error?e.message:t("Unable to start sharing.","No se pudo compartir."));}
     finally{setStarting(false);}
   }

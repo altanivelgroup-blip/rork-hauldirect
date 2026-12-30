@@ -6,7 +6,7 @@ import { fsGet, fsList, fsQueryEqual, str, flag, withTx } from "@/server/store";
 import type { FsDoc, FieldValue } from "@/server/store";
 import { readPlannedStop } from "@/lib/tracking/stadiaLiveRoad";
 import { readDriverGps } from "@/lib/tracking/hqLiveGps";
-import { captureFix, tripKey } from "@/lib/tracking/model";
+import { captureFix, tripKey, GPS_LEASE_MS, leaseExpiresAt } from "@/lib/tracking/model";
 import type { Source, TrackingRow, TrackingSnapshot } from "@/lib/tracking/model";
 
 type Account = NonNullable<ReturnType<typeof serviceAccount>>;
@@ -49,7 +49,7 @@ function locationRow(source:Source,doc:FsDoc,user:FleetUser,fixDoc:FsDoc|null):T
   // Actual GPS fields use the same schema and reader as the existing Shipper Center.
   const fix=same&&flag(fixDoc,"sharing")?readDriverGps({gps:{lat:fixDoc?.fields.lat,lng:fixDoc?.fields.lng},gps_deviceTimestamp:fixDoc?.fields.timestampMs,
       gps_speedMph:fixDoc?.fields.speedMph,gps_heading:fixDoc?.fields.headingDegrees}):undefined;
-  return {source,id,key:tripKey(source,id),reference:str(doc,"reference")||id,
+  return {source,id,key:tripKey(source,id),assignmentId:assignee,leaseExpiresAt:same?leaseExpiresAt(fixDoc?.fields.expiresAt,fixDoc?.fields.updatedAt):0,reference:str(doc,"reference")||id,
     vehicle:source==="fleet"?[raw.year,raw.make,raw.model].filter(Boolean).join(" ")||str(doc,"commodity"): [raw.vehicleYear,raw.vehicleMake,raw.vehicleModel].filter(Boolean).join(" "),
     status:stateOf(source,doc),driver:source==="fleet"?(assignee==="owner"?"Owner":assignee?"Assigned driver":"Unassigned"):str(doc,"assignedDriverName")||"Unassigned",
     pickup:readPlannedStop(stops,"pickup"),delivery:readPlannedStop(stops,"delivery"),
@@ -64,7 +64,7 @@ export async function trackingSnapshot(account:Account,user:FleetUser):Promise<T
   ]);
   const byId=new Map(fixes.map(d=>[d.id,d]));
   const rows=([["fleet",fleet],["request",requests]] as const).flatMap(([source,docs])=>docs.filter(doc=>visible(source,doc,user)).map(doc=>locationRow(source,doc,user,byId.get(keyOf(source,doc.id))??null)));
-  return {role:user.role,rows};
+  return {version:1,driverId:user.role==="driver"?user.driver.id:"owner",role:user.role,rows};
 }
 // All writes are isolated to liveTracking; no dispatch status, assignment, evidence, or customer record is changed.
 export async function writeLocation(account:Account,user:FleetUser,body:Record<string,unknown>) {
@@ -72,25 +72,35 @@ export async function writeLocation(account:Account,user:FleetUser,body:Record<s
   const action=body.action;
   if (action!=="location"&&action!=="stop"&&action!=="start") throw new DispatchError("Unknown tracking action.","invalid",422);
   const session=body.session;
-  if(typeof session!=="string"||!/^[a-f0-9-]{36}$/i.test(session))throw new DispatchError("Invalid tracking session.","invalid",422);
+  if(typeof session!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(session))throw new DispatchError("Invalid tracking session.","invalid",422);
   const now=Date.now(), fix=action==="location"?captureFix(body,now):undefined;
   if(action==="location"&&!fix)throw new DispatchError("Use a current, valid GPS fix.","invalid",422);
-  await withTx(account,async tx=>{
+  return await withTx(account,async tx=>{
     const [doc,prior]=await Promise.all([tx.get(collection(source),id),tx.get(tracking,keyOf(source,id))]);
     if(!doc || assignment(source,doc)!==actor(source,user) || (action!=="stop"&&!eligible(source,doc)))throw forbidden();
-    const assigned=assignment(source,doc);
+    const assigned=assignment(source,doc),matching=!!prior&&str(prior,"assignment")===assigned&&str(prior,"session")===session;
+    const expires=leaseExpiresAt(prior?.fields.expiresAt,prior?.fields.updatedAt);
+    const receipt=(applied:boolean,expiresAt:number,timestampMs:number|null=null)=>({version:1 as const,ok:true as const,action,session,source,id,assignmentId:assigned,applied,expiresAt,timestampMs});
     if(action==="start"){
-      const fields:Record<string,FieldValue>={source,shipmentId:id,assignment:assigned,session,sharing:true,lat:null,lng:null,timestampMs:null,speedMph:null,headingDegrees:null,updatedAt:now};
+      if(matching){
+        if(!flag(prior,"sharing")||expires<=now)throw new DispatchError("Start a new GPS session.","session_changed",409);
+        return receipt(true,expires,typeof prior?.fields.timestampMs==="number"?prior.fields.timestampMs:null);
+      }
+      const fields:Record<string,FieldValue>={source,shipmentId:id,assignment:assigned,session,sharing:true,lat:null,lng:null,timestampMs:null,speedMph:null,headingDegrees:null,updatedAt:now,expiresAt:now+GPS_LEASE_MS};
       if(prior)tx.patch(tracking,prior.id,fields,prior.updateTime);else tx.create(tracking,keyOf(source,id),fields);
-      return;
+      return receipt(true,now+GPS_LEASE_MS);
     }
-    if(!prior || str(prior,"assignment")!==assigned || str(prior,"session")!==session){if(action==="stop")return;throw new DispatchError("Start a new GPS session.","session_changed",409);}
-    if(action==="stop"){tx.patch(tracking,prior.id,{sharing:false,updatedAt:now},prior.updateTime);return;}
-    if(!flag(prior,"sharing"))throw new DispatchError("Location sharing has stopped.","stopped",409);
-    if(!fix)return;
-    if(prior&&str(prior,"assignment")===assigned&&typeof prior.fields.timestampMs==="number"&&prior.fields.timestampMs>=fix.timestampMs)return;
+    if(!prior||!matching){if(action==="stop")return receipt(false,0);throw new DispatchError("Start a new GPS session.","session_changed",409);}
+    if(action==="stop"){
+      tx.patch(tracking,prior.id,{sharing:false,updatedAt:now,expiresAt:0},prior.updateTime);
+      return receipt(true,0);
+    }
+    if(!flag(prior,"sharing")||expires<=now)throw new DispatchError("Location sharing has stopped or expired. Start again.","stopped",409);
+    if(!fix)throw new DispatchError("Use a current, valid GPS fix.","invalid",422);
+    if(typeof prior.fields.timestampMs==="number"&&prior.fields.timestampMs>=fix.timestampMs)return receipt(false,expires,prior.fields.timestampMs);
     const fields:Record<string,FieldValue>={source,shipmentId:id,assignment:assigned,session,sharing:true,lat:fix.lat,lng:fix.lng,timestampMs:fix.timestampMs,
-      speedMph:fix.speedMph??null,headingDegrees:fix.headingDegrees??null,updatedAt:now};
-    if(prior)tx.patch(tracking,prior.id,fields,prior.updateTime);else tx.create(tracking,keyOf(source,id),fields);
+      speedMph:fix.speedMph??null,headingDegrees:fix.headingDegrees??null,updatedAt:now,expiresAt:now+GPS_LEASE_MS};
+    tx.patch(tracking,prior.id,fields,prior.updateTime);
+    return receipt(true,now+GPS_LEASE_MS,fix.timestampMs);
   });
 }

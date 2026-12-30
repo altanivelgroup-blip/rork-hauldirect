@@ -9,6 +9,6 @@ export const Route = createFileRoute("/api/fleet/tracking")({
     GET:async({request})=>{try{const auth=await authorizeFleet(request);if(!auth.ok)return auth.response;
       return noStoreJson(await trackingSnapshot(auth.account,auth.user));}catch(e){return dispatchResponse(e);}},
     POST:async({request})=>{try{const auth=await authorizeFleet(request);if(!auth.ok)return auth.response;
-      await writeLocation(auth.account,auth.user,await readJson(request));return noStoreJson({ok:true});}catch(e){return dispatchResponse(e);}}
+      return noStoreJson(await writeLocation(auth.account,auth.user,await readJson(request)));}catch(e){return dispatchResponse(e);}}
   }}
 });

@@ -4,16 +4,22 @@ import type { PlannedStop } from "./stadiaLiveRoad";
 export type Source = "fleet" | "request";
 export type TrackingRow = {
   source: Source; id: string; key: string; reference: string; vehicle: string; status: string;
-  driver: string; pickup: PlannedStop; delivery: PlannedStop;
+  driver: string; assignmentId?:string; leaseExpiresAt?:number; pickup: PlannedStop; delivery: PlannedStop;
   canShare: boolean; canMessage: boolean; fix?: HqGpsFix; sharing: boolean;
 };
-export type TrackingSnapshot = { role: "owner" | "driver"; rows: TrackingRow[] };
+export type TrackingSnapshot = { version?:1; driverId?:string; role: "owner" | "driver"; rows: TrackingRow[] };
+export const GPS_LEASE_MS=120_000;
+export function leaseExpiresAt(value:unknown,updatedAt:unknown):number {
+  if(typeof value==="number"&&Number.isFinite(value)&&value>0)return value;
+  return typeof updatedAt==="number"&&Number.isFinite(updatedAt)&&updatedAt>0?updatedAt+GPS_LEASE_MS:0;
+}
 export const tripKey = (source: Source,id: string) => source + ":" + id;
 export function transportMoving(row: Pick<TrackingRow,"source"|"status">) {
   return row.source === "fleet" ? row.status === "in_transit" : ["picked_up","in_transit"].includes(row.status);
 }
 export function statusOf(row: TrackingRow, now = Date.now()) {
   if (!row.sharing) return "off";
+  if (row.leaseExpiresAt!==undefined && row.leaseExpiresAt<=now) return "stale";
   return gpsMotion(row.fix,now) ?? "waiting";
 }
 export function captureFix(input: Record<string, unknown>, now = Date.now()): HqGpsFix | undefined {
