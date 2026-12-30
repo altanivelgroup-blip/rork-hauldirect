@@ -107,6 +107,30 @@ export function OperatorBackdrop({ children }: { children: ReactNode }) {
   );
 }
 
+export function SignInRoleSelector({ current }: { current: "operator" | "driver" }) {
+  const roles = [
+    { id: "operator", label: "Operator", to: "/operator/sign-in" },
+    { id: "driver", label: "Driver", to: "/driver/sign-in" },
+  ] as const;
+  return (
+    <nav aria-label="Choose sign-in role" className="grid grid-cols-2 gap-1 rounded-full border border-hd-gold/35 bg-[#141A24] p-1">
+      {roles.map(({ id, label, to }) => (
+        <Link
+          key={id}
+          to={to}
+          aria-current={current === id ? "page" : undefined}
+          className={cn(
+            "flex min-h-11 items-center justify-center rounded-full px-3 text-[15px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-hd-gold-hi",
+            current === id ? "bg-gold text-[#0A0C10]" : "text-hd-gold-hi hover:bg-[#1B222E]",
+          )}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative grid min-h-dvh lg:grid-cols-[1fr_520px]">
@@ -136,7 +160,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
             Request a transport
           </Link>
         </div>
-        <div className="my-auto w-full max-w-[420px] self-center py-10">{children}</div>
+        <div className="my-auto w-full max-w-[420px] self-center py-10">
+          <SignInRoleSelector current="operator" />
+          <div className="mt-6">{children}</div>
+        </div>
       </div>
     </div>
   );

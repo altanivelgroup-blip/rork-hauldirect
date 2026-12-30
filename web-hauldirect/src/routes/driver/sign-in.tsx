@@ -7,7 +7,7 @@ import type { FormEvent } from "react";
 import { GoldButton, Wordmark } from "@/components/hd/brand";
 import { LockedCard, UnlockedCard } from "@/components/hd/card-wallet";
 import { Field, TextInput } from "@/components/hd/fields";
-import { ApiError, operatorFetch } from "@/components/hd/operator-shell";
+import { ApiError, operatorFetch, SignInRoleSelector } from "@/components/hd/operator-shell";
 import type { CardWallet } from "@/lib/billing";
 import { cardGradient, cardTheme } from "@/lib/card-theme";
 import { getPublicConfig } from "@/lib/config.functions";
@@ -103,6 +103,7 @@ function DriverSignInPage() {
       <div className="flex flex-col px-5 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-10">
         <Wordmark size="md" />
         <div className={`mx-auto flex w-full max-w-[420px] flex-col gap-6 ${ready ? "mt-7" : "mt-[clamp(1.75rem,6vh,4rem)]"}`}>
+          {!ready && <SignInRoleSelector current="driver" />}
           {ready ? (
             <div>
               <p className="text-[12px] font-semibold tracking-[0.24em]" style={{ color: palette.light }}>{session.wallet.role === "owner" ? "CARRIER OWNER" : "DRIVER"}</p>
