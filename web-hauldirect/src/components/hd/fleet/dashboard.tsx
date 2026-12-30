@@ -27,6 +27,7 @@ import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
 import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
 import { freightSummary } from "@/lib/shipment-creation";
+import { DispatchOverview } from "@/components/hd/tracking/dispatch-overview";
 import { TrackingCenter } from "@/components/hd/tracking/center";
 import { MessageCenter } from "@/components/hd/tracking/messages";
 import { MaintenanceWorkspace } from "@/components/hd/fleet/maintenance";
@@ -70,6 +71,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const [leadId, setLeadId] = useState("");
   const [view, setView] = useState<WorkspaceView>("home");
   const [messageFocus, setMessageFocus] = useState("");
+  const [trackingFocus, setTrackingFocus] = useState("");
   const [dispatchFilter, setDispatchFilter] = useState<DispatchFilter>("active");
   const [dispatchSearch, setDispatchSearch] = useState("");
   const [dispatchLayout, setDispatchLayout] = useState<"cards" | "table">("cards");
@@ -228,7 +230,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           {view === "home" && <WorkspaceHome data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
           {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
-          {view === "tracking" && <TrackingCenter user={user} lang={lang} onMessages={key => { setMessageFocus(key); setView("messages"); }} />}
+          {view === "tracking" && <TrackingCenter user={user} lang={lang} initialKey={trackingFocus} onMessages={key => { setMessageFocus(key); setView("messages"); }} />}
           {view === "messages" && <><MessageCenter user={user} lang={lang} initialKey={messageFocus}/>{owner && <details className="mt-5 rounded-xl border border-hd-gold/25 p-4"><summary className="cursor-pointer font-semibold">{w("Customer transport requests","Solicitudes de clientes")} ({data.leads.length})</summary><WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages></details>}</>}
           {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} />}
           {view === "maintenance" && owner && <MaintenanceWorkspace user={user} lang={lang} onEquipment={() => setView("dispatch")} />}
@@ -241,6 +243,8 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
             {owner && <GoldButton onClick={startNew} className="h-auto min-h-12 w-full rounded-lg px-5 py-3 text-base shadow-none sm:w-auto"><Plus className="size-5" />{w("Create Shipment / Load", "Crear envío / carga")}</GoldButton>}
           </div>
           {error && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 px-4 py-3 text-sm">{error}</p>}
+          {owner && <><DispatchOverview user={user} lang={lang} onTracking={key => { setTrackingFocus(key || ""); setView("tracking"); }} onMessages={() => { setMessageFocus(""); setView("messages"); }} />
+          <div className="mt-7 border-t border-hd-gold/20 pt-4"><h2 className="text-lg font-bold">{w("Self-dispatch load management","Gestión de cargas propias")}</h2></div></>}
           <DispatchControls lang={lang} counts={counts} filter={dispatchFilter} onFilter={setDispatchFilter} layout={dispatchLayout} onLayout={setDispatchLayout} />
           <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_270px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0">

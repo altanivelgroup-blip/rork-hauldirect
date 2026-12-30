@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { plannedStopPoint,overviewPoint,usableTileResponse } from "../src/lib/tracking/overviewGeometry.ts";
+import { US_STATES } from "../src/lib/tracking/usStates.ts";
+let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++};
+const img=(status,content="image/jpeg")=>new Response("",{status,headers:{"content-type":content}});
+eq(usableTileResponse(img(200)),true);
+eq(usableTileResponse(img(401)),false); // 401 QR warning image must never render
+eq(usableTileResponse(img(403)),false);
+eq(usableTileResponse(img(429)),false);
+eq(usableTileResponse(img(200,"text/html")),false);
+eq(usableTileResponse(img(200,"application/json")),false);
+eq(US_STATES.some(s=>s.name==="Nevada"),true);
+eq(US_STATES.some(s=>s.name==="Texas"),true);
+eq(US_STATES.some(s=>s.name==="Illinois"),true);
+eq(US_STATES.filter(s=>s.name!=="Puerto Rico").length,51);
+const stop=(city,state)=>({street:"",city,state,zip:""});
+eq(plannedStopPoint(stop("Las Vegas","NV")),{point:[36.1699,-115.1398],estimate:true});
+eq(plannedStopPoint(stop("Austin","TX")),{point:[30.2672,-97.7431],estimate:true});
+eq(plannedStopPoint(stop("Chicago","IL")),{point:[41.8781,-87.6298],estimate:true});
+eq(plannedStopPoint(stop("Las Vegas","TX")),undefined);
+eq(plannedStopPoint(stop("Unknown place","NV")),undefined);
+eq(plannedStopPoint({...stop("X","NV"),coordinate:[36,-115]}),{point:[36,-115],estimate:false});
+eq(overviewPoint([65,-150]),undefined);
+eq(overviewPoint([20,-100]),undefined);
+const nv=overviewPoint([36.1699,-115.1398]);eq(nv.x>150&&nv.x<180&&nv.y>300&&nv.y<340,true);
+console.log(checks+" map checks passed — 401 imagery rejected, geographic fallback and planned-stop estimates verified.");
