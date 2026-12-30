@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2 } from "lucide-react";
+import { CalendarDays, ChevronRight, ContactRound, FileSignature, Home, Layers, MessageSquare, Plus, QrCode, Truck, UserRound, Search, Mail, Phone, CheckCircle2, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -14,13 +14,14 @@ import { directoryOf, vehicleLabel, workspaceLabel } from "@/lib/transport-works
 import type { TransportDraft } from "@/lib/transport-workspace";
 import { cn } from "@/lib/utils";
 
-export type WorkspaceView = "home" | "transports" | "dispatch" | "messages" | "directory" | "profile";
+export type WorkspaceView = "home" | "transports" | "dispatch" | "maintenance" | "messages" | "directory" | "profile";
 export { workspaceLabel } from "@/lib/transport-workspace";
 const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-hd-gold/40 px-4 text-sm font-semibold text-hd-gold-hi active:scale-[.98]";
 const tabs = [
   { key: "home", icon: Home, en: "Home", es: "Inicio" },
   { key: "transports", icon: Layers, en: "Transports", es: "Transportes" },
   { key: "dispatch", icon: Truck, en: "Dispatch", es: "Despacho" },
+  { key: "maintenance", icon: Wrench, en: "Maintenance", es: "Mantenimiento" },
   { key: "messages", icon: MessageSquare, en: "Messages", es: "Mensajes" },
   { key: "directory", icon: ContactRound, en: "Directory", es: "Directorio" },
   { key: "profile", icon: UserRound, en: "Profile", es: "Perfil" },
@@ -28,7 +29,7 @@ const tabs = [
 
 export function WorkspaceNav({ view, onView, onNew, owner, lang, requests }: { view: WorkspaceView; onView: (v: WorkspaceView) => void; onNew: () => void; owner: boolean; lang: Lang; requests: number }) {
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
-  const links = tabs.filter((tab) => owner || (tab.key !== "messages" && tab.key !== "directory"));
+  const links = tabs.filter((tab) => owner || (tab.key !== "messages" && tab.key !== "directory" && tab.key !== "maintenance"));
   function tabButton(tab: typeof tabs[number], mode: "sidebar" | "tablet" | "mobile") {
     const mobile = mode === "mobile";
     const selected = view === tab.key;
@@ -139,4 +140,3 @@ export function WorkspaceMessages({ data, lang, children }: { data: FleetSnapsho
   const w = (en: string, es: string) => workspaceLabel(lang,en,es);
   return <section className="mt-6"><h1 className="text-[30px] font-bold">{w("Messages & Requests","Mensajes y solicitudes")}</h1><p className="mt-2 text-sm text-[#C7CCD3]">{w("Direct requests received from your QR card. Reply by phone or email.","Solicitudes de tu tarjeta QR. Responde por teléfono o correo.")}</p>{data.leads.length ? children : <Card className="mt-4 py-12 text-center"><MessageSquare className="mx-auto size-12 text-hd-gold-hi"/><p className="mt-4 font-semibold">{w("No pending direct requests","No hay solicitudes pendientes")}</p><p className="mt-2 text-sm text-[#C7CCD3]">{w("When someone uses your business card to request transport, it arrives here.","Las solicitudes de transporte de tu tarjeta aparecen aquí.")}</p></Card>}<Link to="/operator" className={cn(action,"mt-4")}>{w("Open booking request console","Abrir consola de solicitudes")}<ChevronRight className="size-4"/></Link></section>;
 }
-
