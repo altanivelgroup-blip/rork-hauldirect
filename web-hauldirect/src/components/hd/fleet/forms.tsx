@@ -18,7 +18,7 @@ import { isoDate } from "@/lib/transport-request";
 import { VinScan } from "@/components/hd/vin-scan";
 import type { TransportDraft } from "@/lib/transport-workspace";
 import { workspaceLabel } from "@/lib/transport-workspace";
-import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, phaseComplete, signatureRecorded } from "@/lib/evidence";
+import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, phaseComplete, signatureRecorded, photoEvidenceConfirmed } from "@/lib/evidence";
 import { evidenceTitle } from "@/components/hd/fleet/evidence";
 import { FREIGHT_CATEGORIES, FREIGHT_NUMBERS, loadAssignment, readiness, shipmentNumbers, shipmentPayload, VIN_PATTERN } from "@/lib/shipment-creation";
 import type { ShipmentKind, ShipmentValues } from "@/lib/shipment-creation";
@@ -396,7 +396,15 @@ export function SignoffSection({
   const locked = phase === "delivery" && deliveryEvidenceLocked(load.status);
   const complete = phaseComplete(data);
   const signed = signatureRecorded(data);
-  const canAddPhoto = !locked && canAddEvidencePhoto(data) && !quickConfirmation?.confirmedAt;
+  const confirmedAt = onQuickUpload ? quickConfirmation?.confirmedAt ?? "" : photoEvidenceConfirmed(data) ? data.photoConfirmedAt ?? "" : "";
+  const confirmation = onQuickUpload ? quickConfirmation : {
+    confirmedAt,
+    onConfirm: async () => {
+      if (!onSnapshot) throw new Error("Evidence destination is not configured.");
+      onSnapshot(await operatorFetch<FleetSnapshot>(user, "/api/fleet", { method: "POST", body: JSON.stringify({action:"confirmEvidence", id:load.id, phase, photoIds:data.photos.map(p=>p.id)}) }));
+    },
+  };
+  const canAddPhoto = !locked && canAddEvidencePhoto(data) && !confirmedAt;
   const supplemental = Boolean(data.signedAt && !data.photos.length && signed);
   const remaining = supplemental ? 1 : MAX_PHASE_PHOTOS - data.photos.length;
   const signerLabel = phase === "pickup" ? w("Pickup shipper / dealer name", "Nombre del embarcador / concesionario") : w("Delivery receiver name", "Nombre de quien recibe");
@@ -488,7 +496,7 @@ export function SignoffSection({
 
   function sign() {
     const canvas = pad.current;
-    if (quickConfirmation && !quickConfirmation.confirmedAt) { setError(w("Confirm photo evidence before signing.","Confirma las fotos antes de firmar.")); return; }
+    if (!confirmedAt) { setError(w("Confirm photo evidence before signing.","Confirma las fotos antes de firmar.")); return; }
     if (!data.photos.length || locked || data.signedAt) {
       setError(w("Save at least one photo before signing.", "Guarda al menos una foto antes de firmar."));
       return;
@@ -541,13 +549,13 @@ export function SignoffSection({
                 onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; choosePhotos(files); }} />
             </label>
           </div>}
-          {quickConfirmation && !quickConfirmation.confirmedAt && !data.signedAt ? (
+          {confirmation && !confirmedAt && !data.signedAt ? (
             <div className="mt-5 space-y-3 border-t border-hd-gold/20 pt-4">
               <p className="text-sm text-[#C7CCD3]">{w("Review all photos. Confirm when the evidence is complete; this seals the photo set and opens the customer signature.","Revisa todas las fotos. Confirma cuando la evidencia esté completa; esto sella las fotos y abre la firma del cliente.")}</p>
-              <GoldButton type="button" disabled={!data.photos.length} loading={busy} onClick={()=>void run(async()=>{await quickConfirmation.onConfirm();setProgress(w("Evidence confirmed. Signature unlocked.","Evidencia confirmada. Firma habilitada."));})}>{w("Confirm evidence complete","Confirmar evidencia completa")}</GoldButton>
+              <GoldButton type="button" disabled={!data.photos.length} loading={busy} onClick={()=>void run(async()=>{await confirmation.onConfirm();setProgress(w("Evidence confirmed. Signature unlocked.","Evidencia confirmada. Firma habilitada."));})}>{w("Confirm evidence complete","Confirmar evidencia completa")}</GoldButton>
             </div>
           ) : (<div className="mt-5 border-t border-hd-gold/20 pt-4">
-            {quickConfirmation?.confirmedAt && <p className="mb-2 text-sm text-emerald-300">{w("Photo evidence confirmed","Evidencia fotográfica confirmada")}</p>}
+            {confirmedAt && <p className="mb-2 text-sm text-emerald-300">{w("Photo evidence confirmed","Evidencia fotográfica confirmada")}</p>}
             <h4 className="font-semibold text-hd-gold-hi">{signatureLabel}</h4>
             {data.signedAt ? (
               <div className="mt-3">

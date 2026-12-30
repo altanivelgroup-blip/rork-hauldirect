@@ -42,6 +42,7 @@ const complete: Signoff = { photos: [photo], ...signed };
 function load(status: LoadStatus, pickup = emptySignoff(), delivery = emptySignoff()) {
   mock.doc = { id: "test", updateTime: "fixture", fields: { status, driverId: "assigned", signoffsJson: JSON.stringify({ pickup, delivery }) } };
 }
+const confirm = (phase: "pickup"|"delivery", user: FleetUser = owner, ids?:string[]) => fleetAction(account,user,{action:"confirmEvidence",id:"test",phase,photoIds:ids??signoffs(mock.doc!)[phase].photos.map(p=>p.id)},"https://example.invalid");
 const advance = (from: LoadStatus, user: FleetUser = owner) => fleetAction(account, user, { action: "advance", id: "test", from }, "https://example.invalid");
 const file = (phase: "pickup" | "delivery", kind: "photo" | "signature", user: FleetUser = owner) => saveFleetFile(account, user, {
   id: "test", phase, kind, signerName: "Authorized customer",
@@ -103,6 +104,12 @@ describe("transactional pickup and delivery evidence requirements", () => {
     const savedPhoto = signoffs(mock.doc!).pickup.photos[0];
     expect(savedPhoto.key).toMatch(/^fleet\/test\/pickup\/.+\.jpg$/);
     expect(signoffs(mock.doc!).delivery.photos).toHaveLength(0);
+    await expect(file("pickup","signature")).rejects.toMatchObject({code:"evidence_required"});
+    await expect(confirm("pickup",owner,["stale"])).rejects.toMatchObject({code:"stale"});
+    await expect(confirm("pickup",outsider)).rejects.toMatchObject({status:404});
+    await confirm("pickup",driver);
+    expect(signoffs(mock.doc!).pickup.photoConfirmedBy).toBe(driver.email);
+    await expect(file("pickup","photo")).rejects.toMatchObject({code:"locked"});
     await file("pickup","signature");
     const saved = signoffs(mock.doc!).pickup;
     expect(saved.signatureKey).toMatch(/^fleet\/test\/pickup\/.+\.png$/);
@@ -117,6 +124,8 @@ describe("transactional pickup and delivery evidence requirements", () => {
     expect(mock.put).not.toHaveBeenCalled();
     await advance("en_route");
     await file("delivery","photo", driver);
+    await expect(file("delivery","signature",driver)).rejects.toMatchObject({code:"evidence_required"});
+    await confirm("delivery",driver);
     await file("delivery","signature", driver);
     expect(signoffs(mock.doc!).pickup).toEqual(complete);
     expect(signoffs(mock.doc!).delivery.signatureKey).toMatch(/^fleet\/test\/delivery\/.+\.png$/);

@@ -17,8 +17,21 @@ export function deliveryEvidenceLocked(status: LoadStatus) {
 
 // Preserve signed evidence. Older records signed without any photo can append
 // one dated supplemental image, without changing the original signature.
+export function photoEvidenceConfirmed(signoff: Signoff) {
+  return Boolean(signoff.photoConfirmedAt && signoff.photoConfirmedBy);
+}
+
+// Match the exact photo set seen by the carrier, not just a photo count.
+export function evidenceConfirmationIssue(signoff: Signoff, ids: unknown): "locked" | "evidence_required" | "stale" | null {
+  if (!signoff.photos.length) return "evidence_required";
+  if (signoff.signedAt) return "locked";
+  if (!Array.isArray(ids) || ids.length !== signoff.photos.length ||
+      ids.some((id, i) => typeof id !== "string" || id !== signoff.photos[i].id)) return "stale";
+  return null;
+}
+
 export function canAddEvidencePhoto(signoff: Signoff) {
-  return signoff.photos.length < MAX_PHASE_PHOTOS && (!signoff.signedAt || (signatureRecorded(signoff) && signoff.photos.length === 0));
+  return !photoEvidenceConfirmed(signoff) && signoff.photos.length < MAX_PHASE_PHOTOS && (!signoff.signedAt || (signatureRecorded(signoff) && signoff.photos.length === 0));
 }
 
 export function requiredEvidenceForAdvance(status: LoadStatus): Phase | null {

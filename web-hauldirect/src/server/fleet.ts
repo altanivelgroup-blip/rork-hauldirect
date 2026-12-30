@@ -5,7 +5,7 @@ import type { DriverProfile } from "@/lib/haul";
 import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
 import { INVOICES, LEADS, autoSend, contactFields, deleteTestBilling, ensureInvoice, markPaid, readProfile, saveProfile, sendInvoice, sending, setLeadStatus, toInvoice, toLead } from "@/server/billing";
-import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, missingEvidenceForAdvance } from "@/lib/evidence";
+import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, missingEvidenceForAdvance, photoEvidenceConfirmed, evidenceConfirmationIssue } from "@/lib/evidence";
 import { signoffs, toLoad } from "@/server/fleet-load";
 import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
 import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
@@ -283,6 +283,21 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
   const action = text(body, "action", 20);
   const id = text(body, "id", 100);
 
+  if (action === "confirmEvidence") {
+    const phase = body.phase;
+    if (phase !== "pickup" && phase !== "delivery") invalid("Choose the evidence phase.");
+    return editLoad(account, user, id, doc => {
+      const all = signoffs(doc);
+      if (phase === "delivery" && deliveryEvidenceLocked(toLoad(doc).status)) invalid("Delivery sign-off opens once the load is in transit.");
+      const current = all[phase];
+      const issue = evidenceConfirmationIssue(current, body.photoIds);
+      if (issue) throw new DispatchError(issue === "stale" ? "Photo evidence changed. Review the current photos again." : issue === "locked" ? "That sign-off is already signed." : "Save at least one photo before confirming.", issue, issue === "evidence_required" ? 422 : 409);
+      if (photoEvidenceConfirmed(current)) return { signoffsJson: JSON.stringify(all) };
+      all[phase] = { ...current, photoConfirmedAt: new Date().toISOString(), photoConfirmedBy: user.email };
+      return { signoffsJson: JSON.stringify(all) };
+    });
+  }
+
   if (action === "advance") {
     const from = text(body, "from", 20) as LoadStatus;
     await editLoad(account, user, id, (doc): Record<string, FieldValue> => {
@@ -399,8 +414,9 @@ export async function saveFleetFile(
     if (phase === "delivery" && deliveryEvidenceLocked(status)) {
       invalid("Delivery sign-off opens once the load is in transit.");
     }
+    if (kind === "photo" && photoEvidenceConfirmed(signoff)) throw new DispatchError("The carrier confirmed these photos. Photo evidence is sealed.", "locked");
     if (kind === "photo" && signoff.photos.length >= MAX_PHASE_PHOTOS) invalid("12 photos is the limit.");
-    if (kind === "signature" && !signoff.photos.length) throw new DispatchError("Save at least one photo before signing.", "evidence_required", 422);
+    if (kind === "signature" && (!signoff.photos.length || !photoEvidenceConfirmed(signoff))) throw new DispatchError("Confirm photo evidence before collecting the customer signature.", "evidence_required", 422);
     return all;
   };
   const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
