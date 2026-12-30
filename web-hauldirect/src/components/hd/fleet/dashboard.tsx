@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { User } from "firebase/auth";
 import { AlertTriangle, ArrowRight, CalendarDays, CircleCheck, ClipboardList, LayoutGrid, List, Loader2, LogOut, PackageCheck, Plus, QrCode, ReceiptText, Search, Truck } from "lucide-react";
 import { useState } from "react";
-import { WorkspaceNav, WorkspaceHome, WorkspaceTransports, WorkspaceDirectory, WorkspaceProfile, WorkspaceMessages, workspaceLabel } from "@/components/hd/fleet/workspace";
+import { WorkspaceNav, WorkspaceHome, WorkspaceTransports, WorkspaceDirectory, WorkspaceProfile, WorkspaceMessages, workspaceLabel, isOwnerOnlyView } from "@/components/hd/fleet/workspace";
 import type { WorkspaceView } from "@/components/hd/fleet/workspace";
 import { loadDraft, writeDraft, vehicleLabel } from "@/lib/transport-workspace";
 import { dispatchCounts, dispatchToday, matchesDispatchFilter, matchesDispatchSearch, dispatchOverdueReason, dispatchMilestones, DISPATCH_FILTERS } from "@/lib/dispatch-view";
@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
 import { freightSummary } from "@/lib/shipment-creation";
 import { DispatchOverview } from "@/components/hd/tracking/dispatch-overview";
+import { OwnerAlerts, OwnerAnalytics, OwnerDocuments, OwnerInvoices, ActiveRequestLoads } from "@/components/hd/fleet/owner-insights";
 import { TrackingCenter } from "@/components/hd/tracking/center";
 import { MessageCenter } from "@/components/hd/tracking/messages";
 import { MaintenanceWorkspace } from "@/components/hd/fleet/maintenance";
@@ -105,7 +106,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
   const data = query.data;
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const owner = data?.me.role === "owner";
-  const view = owner ? (selectedView ?? "dispatch") : (selectedView === "maintenance" || selectedView === "directory" ? "home" : selectedView ?? "home");
+  const view = owner ? (selectedView ?? "dispatch") : (isOwnerOnlyView(selectedView) ? "home" : selectedView ?? "home");
   const trucks = data?.units.filter((u) => u.kind === "truck") ?? [];
   const fleet = trucks.length >= 2 || (fleetWanted && trucks.length >= 1);
   const single = !fleet;
@@ -186,10 +187,12 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
   />;
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+    <div className={cn(owner ? "min-h-dvh lg:h-dvh lg:overflow-hidden lg:grid lg:grid-cols-[252px_minmax(0,1fr)] lg:items-start" : "mx-auto max-w-[1600px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6")}>
+      {owner && data && <WorkspaceNav view={view} onView={setView} onNew={startNew} owner lang={lang} requests={data.leads.length} name={data.profile?.driverName || data.me.name} company={data.profile?.companyName} onSignOut={() => { writeDraft(user.uid, null); onSignOut(); }} />}
+      <div className={cn("min-w-0",owner && "px-4 pb-16 pt-4 sm:px-6 lg:h-dvh lg:overflow-y-auto")}>
       <header className="flex flex-wrap items-center justify-between gap-3">
-        {owner ? <button type="button" onClick={() => setView("dispatch")} aria-label={w("HaulDirect Dispatch", "Despacho de HaulDirect")}><Wordmark size="sm" /></button> : <Link to="/" aria-label={w("HaulDirect home", "Inicio de HaulDirect")}><Wordmark size="sm" /></Link>}
-        <div className="flex flex-wrap items-center gap-2">
+        {!owner && <Link to="/" aria-label={w("HaulDirect home", "Inicio de HaulDirect")}><Wordmark size="sm" /></Link>}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {owner && <button type="button" onClick={startNew} className={cn(small, "bg-gold text-[#0A0C10] sm:hidden")}><Plus className="size-4" />{w("Create Load", "Crear carga")}</button>}
           {data && !owner && <Link to="/driver" className={small}>{t("driverHome")}</Link>}
           <button type="button" className={small} onClick={() => setCardOpen(true)} disabled={!data}>
@@ -217,13 +220,17 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
           )}
         </div>
       ) : (
-        <main className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-5">
-          <WorkspaceNav view={view} onView={setView} onNew={startNew} owner={owner} lang={lang} requests={data.leads.length} />
+        <main className={cn(!owner && "lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-5")}>
+          {!owner && <WorkspaceNav view={view} onView={setView} onNew={startNew} owner={false} lang={lang} requests={data.leads.length} />}
           <div className="min-w-0">
           {error && view !== "dispatch" && <p role="alert" className="mt-4 rounded-xl border border-[#E5484D]/50 bg-[#E5484D]/10 p-3 text-sm">{error}</p>}
           {!draftStored && draft && <p role="status" className="mt-3 text-sm text-[#F4F1EA]/70">{workspaceLabel(lang,"Draft is in memory only. Browser storage is unavailable.","El borrador está solo en memoria.")}</p>}
           {view === "home" && <WorkspaceHome data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
-          {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
+          {(view === "transports" || view === "delivered") && <WorkspaceTransports key={`${view}:${transportRevision}`} initialFilter={view === "delivered" ? "completed" : "active"} extra={owner ? <ActiveRequestLoads user={user} lang={lang} onTrack={key => { setTrackingFocus(key); setView("tracking"); }} /> : undefined} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
+          {owner && view === "documents" && <OwnerDocuments data={data} user={user} lang={lang} onEvidence={openEvidence} />}
+          {owner && view === "analytics" && <OwnerAnalytics data={data} lang={lang} />}
+          {owner && view === "notifications" && <OwnerAlerts data={data} user={user} lang={lang} onView={setView} />}
+          {owner && view === "invoices" && <OwnerInvoices data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "tracking" && <TrackingCenter user={user} lang={lang} initialKey={trackingFocus} onMessages={key => { setMessageFocus(key); setView("messages"); }} />}
           {view === "messages" && <><MessageCenter user={user} lang={lang} initialKey={messageFocus}/>{owner && <details className="mt-5 rounded-xl border border-hd-gold/25 p-4"><summary className="cursor-pointer font-semibold">{w("Customer transport requests","Solicitudes de clientes")} ({data.leads.length})</summary><WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages></details>}</>}
@@ -344,6 +351,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
           </div>
         </main>
       )}
+      </div>
     </div>
   );
 }
