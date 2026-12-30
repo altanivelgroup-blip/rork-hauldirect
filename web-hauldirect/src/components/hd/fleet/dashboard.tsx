@@ -27,6 +27,8 @@ import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
 import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
 import { freightSummary } from "@/lib/shipment-creation";
+import { TrackingCenter } from "@/components/hd/tracking/center";
+import { MessageCenter } from "@/components/hd/tracking/messages";
 import { MaintenanceWorkspace } from "@/components/hd/fleet/maintenance";
 
 const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
@@ -67,6 +69,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const [cardOpen, setCardOpen] = useState(false);
   const [leadId, setLeadId] = useState("");
   const [view, setView] = useState<WorkspaceView>("home");
+  const [messageFocus, setMessageFocus] = useState("");
   const [dispatchFilter, setDispatchFilter] = useState<DispatchFilter>("active");
   const [dispatchSearch, setDispatchSearch] = useState("");
   const [dispatchLayout, setDispatchLayout] = useState<"cards" | "table">("cards");
@@ -225,7 +228,8 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
           {view === "home" && <WorkspaceHome data={data} lang={lang} onView={setView} onNew={startNew} onCard={() => setCardOpen(true)} onSignoff={openEvidence} />}
           {view === "transports" && <WorkspaceTransports key={transportRevision} data={data} lang={lang} draft={draft} onNew={startNew} onDiscard={() => { if (window.confirm(workspaceLabel(lang,"Discard this unfinished transport?","¿Descartar este borrador?"))) updateDraft(null); }} onSignoff={openEvidence} onInvoice={setInvoiceLoadId} onView={setView} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
-          {view === "messages" && owner && <WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages>}
+          {view === "tracking" && <TrackingCenter user={user} lang={lang} onMessages={key => { setMessageFocus(key); setView("messages"); }} />}
+          {view === "messages" && <><MessageCenter user={user} lang={lang} initialKey={messageFocus}/>{owner && <details className="mt-5 rounded-xl border border-hd-gold/25 p-4"><summary className="cursor-pointer font-semibold">{w("Customer transport requests","Solicitudes de clientes")} ({data.leads.length})</summary><WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages></details>}</>}
           {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} />}
           {view === "maintenance" && owner && <MaintenanceWorkspace user={user} lang={lang} onEquipment={() => setView("dispatch")} />}
           {view === "dispatch" && <>
