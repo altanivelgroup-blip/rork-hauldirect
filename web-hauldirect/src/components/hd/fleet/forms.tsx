@@ -1,9 +1,10 @@
 import type { User } from "firebase/auth";
-import { Camera, Check, Loader2, ScanLine, Upload } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Camera, Check, Eye, Loader2, MapPin, ScanLine, Truck, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
-import { GoldButton } from "@/components/hd/brand";
+import { Card, GoldButton } from "@/components/hd/brand";
 import { Field, SelectInput, TextInput } from "@/components/hd/fields";
 import { ContactFields, contactValues } from "@/components/hd/fleet/billing";
 import { operatorFetch } from "@/components/hd/operator-shell";
@@ -19,6 +20,8 @@ import type { TransportDraft } from "@/lib/transport-workspace";
 import { workspaceLabel } from "@/lib/transport-workspace";
 import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, phaseComplete, signatureRecorded } from "@/lib/evidence";
 import { evidenceTitle } from "@/components/hd/fleet/evidence";
+import { FREIGHT_CATEGORIES, FREIGHT_NUMBERS, loadAssignment, readiness, shipmentNumbers, shipmentPayload, VIN_PATTERN } from "@/lib/shipment-creation";
+import type { ShipmentKind, ShipmentValues } from "@/lib/shipment-creation";
 
 export type T = (key: StringKey) => string;
 export const translator = (lang: Lang): T => (key) => translate(lang, key);
@@ -59,222 +62,187 @@ export function DriverOptions({ snapshot, t }: { snapshot: FleetSnapshot; t: T }
   );
 }
 
-type Values = Record<string, string>;
+function ShipmentSection({ title, children }: { title: string; children: ReactNode }) {
+  return <Card className="space-y-4 rounded-xl p-4 sm:p-5"><h2 className="text-lg font-bold">{title}</h2>{children}</Card>;
+}
 
 export function LoadForm({
-  snapshot,
-  trucks,
-  single,
-  t,
-  act,
-  onDone,
-  lead,
-  lang = "en",
-  draft,
-  onDraft,
-  draftStored = true,
+  snapshot, trucks, single, t, act, onDone, lead, lang = "en", draft, onDraft, draftStored = true, kind = "auto", onSaveDraft,
 }: {
-  snapshot: FleetSnapshot;
-  trucks: FleetUnit[];
-  single: boolean;
-  t: T;
-  act: Act;
-  onDone: () => void;
-  lead?: Lead;
-  lang?: Lang;
-  draft?: TransportDraft | null;
-  onDraft?: (draft: TransportDraft) => void;
-  draftStored?: boolean;
+  snapshot: FleetSnapshot; trucks: FleetUnit[]; single: boolean; t: T; act: Act; onDone: () => void;
+  lead?: Lead; lang?: Lang; draft?: TransportDraft | null; onDraft?: (draft: TransportDraft) => void;
+  draftStored?: boolean; kind?: ShipmentKind; onSaveDraft?: () => void;
 }) {
   const today = isoDate(new Date());
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
-  const [v, setV] = useState<Values>(() => draft?.values ?? { pickupDate: today, deliveryDate: today, equipment: "wedge3", commodity: lead?.cargo ?? "" });
-  const [contact, setContact] = useState(() =>
-    draft?.contact ?? contactValues(lead && { name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false }),
-  );
+  const [v, setV] = useState<ShipmentValues>(() => ({
+    pickupDate: today, deliveryDate: today, equipment: kind === "freight" ? "hotshot" : "wedge3",
+    freightCategory: "general", commodity: lead?.cargo ?? "", ...draft?.values, shipmentKind: kind,
+  }));
+  const [contact, setContact] = useState(() => draft?.contact ?? contactValues(lead && {
+    name: lead.contactName, email: lead.email, phone: lead.phone, lang: lead.lang, autoSend: false,
+  }));
   const [scanning, setScanning] = useState(false);
   const [showTruckSetup, setShowTruckSetup] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [decoded, setDecoded] = useState("");
+  const [preview, setPreview] = useState(false);
+  const [saved, setSaved] = useState(false);
   const draftMarker = useRef(JSON.stringify([v, contact]));
   const [hasDraft, setHasDraft] = useState(Boolean(draft));
+  const currentDraft = (): TransportDraft => ({ values: v, contact, updatedAt: new Date().toISOString() });
   useEffect(() => {
     const marker = JSON.stringify([v, contact]);
     if (!onDraft || marker === draftMarker.current) return;
     draftMarker.current = marker;
     setHasDraft(true);
+    setSaved(false);
     onDraft({ values: v, contact, updatedAt: new Date().toISOString() });
   }, [v, contact, onDraft]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [decoded, setDecoded] = useState("");
-  const set = (key: string, value: string) => setV((old) => ({ ...old, [key]: value }));
-  const rateCents = Math.round(Number(v.rate || 0) * 100);
-  const loadedMiles = Math.round(Number(v.loadedMiles || 0));
-  const deadheadMiles = Math.round(Number(v.deadheadMiles || 0));
-  const rpm = ratePerMileCents({ rateCents, loadedMiles, deadheadMiles });
+  const set = (key: string, value: string) => setV(old => ({ ...old, [key]: value }));
+  const amounts = shipmentNumbers(v);
+  const { rateCents, loadedMiles, deadheadMiles } = amounts;
+  const rpm = Number.isFinite(loadedMiles + deadheadMiles + rateCents) ? ratePerMileCents(amounts) : 0;
   const vin = (v.vin ?? "").toUpperCase();
+  const assignment = loadAssignment(v, trucks, snapshot, single);
+  const checks = readiness(v, kind, lang, assignment);
+  const missing = checks.filter(row => !row.ok);
+  const ready = !missing.length;
 
   useEffect(() => {
-    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) return;
+    if (kind !== "auto" || !VIN_PATTERN.test(vin)) return;
     let live = true;
     void fetch(`/api/vin/${vin}`)
-      .then(async (res) => (res.ok ? ((await res.json()) as { year: string; make: string; model: string; trim?: string | null }) : null))
-      .then((result) => {
+      .then(async res => res.ok ? await res.json() as { year: string; make: string; model: string; trim?: string | null } : null)
+      .then(result => {
         if (!live || !result) return;
-        setV((old) => ({ ...old, year: result.year, make: result.make, model: result.model, vehicleTrim: old.vehicleTrim || result.trim || "" }));
+        setV(old => ({ ...old, year: result.year, make: result.make, model: result.model, vehicleTrim: old.vehicleTrim || result.trim || "" }));
         setDecoded(vin);
-      })
-      .catch((e: unknown) => console.warn("vin lookup failed", e));
-    return () => {
-      live = false;
-    };
-  }, [vin]);
+      }).catch((e: unknown) => console.warn("vin lookup failed", e));
+    return () => { live = false; };
+  }, [vin, kind]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const truckId = single ? (trucks[0]?.id ?? "") : (v.truckId ?? "");
-    const driverId = single ? trucks[0]?.driverId || OWNER_DRIVER : (v.driverId ?? "");
-    const need = ["originCity", "originState", "destCity", "destState", "pickupDate", "deliveryDate"];
-    if (need.some((k) => !v[k]?.trim()) || !rateCents || !loadedMiles || !truckId || !driverId) {
-      setError(t("required"));
-      return;
-    }
+    if (!ready || busy) { setError(t("required")); return; }
     setBusy(true);
     setError("");
-    const ok = await act({ ...v, ...contact, leadId: lead?.id ?? "", action: "createLoad", vin, rateCents, loadedMiles, deadheadMiles, truckId, driverId });
-    setBusy(false);
-    if (ok) onDone();
+    try {
+      const ok = await act({ ...shipmentPayload(v, kind), ...contact, leadId: lead?.id ?? "", action: "createLoad",
+        vin: kind === "auto" ? vin : "", ...amounts, truckId: assignment.truckId, driverId: assignment.driverId });
+      if (ok) onDone();
+    } finally { setBusy(false); }
   }
-
   const input = (key: string, label: string, extra: Partial<React.ComponentProps<typeof TextInput>> = {}) => (
-    <Field id={key} label={label}>
-      <TextInput id={key} className="min-w-0 px-3 text-[16px]" value={v[key] ?? ""} onChange={(e) => set(key, e.target.value)} {...extra} />
-    </Field>
+    <Field id={key} label={label}><TextInput id={key} className="h-11 min-w-0 rounded-lg px-3 text-base" value={v[key] ?? ""} onChange={e => set(key, e.target.value)} {...extra} /></Field>
+  );
+  const when = (prefix: "pickup" | "delivery") => (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="col-span-2 sm:col-span-1">{input(`${prefix}Date`, t("date"), {type:"date"})}</div>
+      {input(`${prefix}Start`, t("from"), {type:"time"})}{input(`${prefix}End`, t("to"), {type:"time"})}
+    </div>
   );
   const place = (prefix: "origin" | "dest", label: string) => (
-    <fieldset className="space-y-3 rounded-2xl border border-hd-gold/25 bg-[#141A24] p-3">
-      <legend className="px-1 font-semibold text-hd-gold-hi">{label}</legend>
-      {input(`${prefix}Business`, w("Business or dealership (optional)","Empresa o concesionario (opcional)"), { maxLength: 120 })}
-      {input(`${prefix}Street`, w("Street address","Dirección"), { maxLength: 160 })}
-      <div className="grid grid-cols-[minmax(0,1fr)_70px_78px] gap-2">
-        {input(`${prefix}City`, t("city"))}
-        {input(`${prefix}State`, t("state"), { maxLength: 2, autoCapitalize: "characters" })}
-        {input(`${prefix}Zip`, "ZIP", { maxLength: 10, inputMode: "numeric" })}
+    <fieldset className="space-y-3 rounded-xl border border-hd-gold/20 p-3 sm:p-4">
+      <legend className="px-1 font-bold text-hd-gold-hi">{label}</legend>
+      {input(`${prefix}Business`, w("Business or dealership (optional)", "Empresa o concesionario (opcional)"), {maxLength:120})}
+      {input(`${prefix}Street`, w("Street address", "Dirección"), {maxLength:160})}
+      <div className="grid grid-cols-[minmax(0,1fr)_64px_82px] gap-2 sm:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+        {input(`${prefix}City`, t("city"))}{input(`${prefix}State`, t("state"), {maxLength:2, autoCapitalize:"characters"})}{input(`${prefix}Zip`, "ZIP", {maxLength:10,inputMode:"numeric"})}
       </div>
-      {input(`${prefix}ContactName`, w("Site contact name (optional)","Contacto en sitio (opcional)"), { maxLength: 100 })}
-      {input(`${prefix}ContactPhone`, w("Site contact phone (optional)","Teléfono en sitio (opcional)"), { maxLength: 30, type: "tel" })}
+      <div className="grid gap-3 sm:grid-cols-2">{input(`${prefix}ContactName`, w("Site contact (optional)", "Contacto en sitio (opcional)"), {maxLength:100})}{input(`${prefix}ContactPhone`, w("Site phone (optional)", "Teléfono (opcional)"), {maxLength:30,type:"tel"})}</div>
       {when(prefix === "origin" ? "pickup" : "delivery")}
     </fieldset>
   );
-  const when = (prefix: "pickup" | "delivery") => (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
-      <div className="col-span-2 sm:col-span-1">{input(`${prefix}Date`, `${t(prefix)} · ${t("date")}`, { type: "date" })}</div>
-      {input(`${prefix}Start`, t("from"), { type: "time" })}
-      {input(`${prefix}End`, t("to"), { type: "time" })}
+
+  return <>
+    <Drawer open={showTruckSetup} title={t("addTruck")} onClose={() => setShowTruckSetup(false)}>
+      <UnitForm snapshot={snapshot} kind="truck" fixedKind t={t} act={act} onDone={() => setShowTruckSetup(false)} />
+    </Drawer>
+    <form onSubmit={submit} noValidate className="pb-36 sm:pb-28" data-shipment-kind={kind}>
+    {lead && <p className="mb-4 rounded-xl border border-hd-gold/40 bg-[#141A24] p-4">{t("directLead")}: {lead.pickup} → {lead.delivery}</p>}
+    {hasDraft && onDraft && <p role="status" className="mb-3 text-xs text-[#C7CCD3]">{draftStored ? w("Draft saved in this browser tab.", "Borrador guardado en esta pestaña.") : w("Draft in memory only.", "Borrador solo en memoria.")}</p>}
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(265px,320px)] xl:gap-5">
+      <div className="min-w-0 space-y-4">
+        {kind === "auto" ? <ShipmentSection title={w("Vehicle information", "Información del vehículo")}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">{input("vin", "VIN", { maxLength:17, autoCapitalize:"characters" })}</div>
+            <GoldButton type="button" className="h-11 w-full rounded-lg px-4 text-sm shadow-none sm:w-auto" onClick={() => setScanning(s => !s)}><ScanLine className="size-4"/>{scanning ? w("Close VIN scanner", "Cerrar escáner") : w("Scan VIN with camera", "Escanear VIN con cámara")}</GoldButton>
+          </div>
+          {scanning && <VinScan onUse={(nextVin, result) => { setV(old => ({ ...old, vin: nextVin, ...(result ?? {}) })); setScanning(false); }} />}
+          <p className="text-sm text-[#C7CCD3]">{decoded === vin && vin ? <span className="font-semibold text-[#34C759]">NHTSA ✓ {w("Vehicle decoded", "Vehículo decodificado")}</span> : w("Enter a 17-character VIN to look up vehicle details.", "Ingrese un VIN de 17 caracteres para consultar el vehículo.")}</p>
+          <div className="grid gap-3 sm:grid-cols-3">{input("year", t("year"), {inputMode:"numeric",maxLength:4})}{input("make", t("make"))}{input("model", t("model"))}</div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {input("vehicleTrim", w("Trim", "Versión"), {maxLength:60})}{input("vehicleColor", w("Color", "Color"), {maxLength:40})}
+            {input("vehicleBody", w("Body style", "Carrocería"), {maxLength:60})}{input("vehicleDrive", w("Drive type", "Tracción"), {maxLength:40})}{input("odometer", w("Odometer (mi)", "Odómetro (mi)"), {inputMode:"numeric",maxLength:12})}
+            <Field id="vehicleCondition" label={w("Condition", "Condición")}><SelectInput id="vehicleCondition" className="h-11 rounded-lg text-base" value={v.vehicleCondition ?? ""} onChange={e => set("vehicleCondition", e.target.value)}><option value="">—</option>{[["excellent","Excellent","Excelente"],["good","Good","Buena"],["fair","Fair","Regular"],["poor","Poor","Mala"],["inoperable","Inoperable","No operativo"]].map(([key,en,es]) => <option key={key} value={key}>{w(en,es)}</option>)}</SelectInput></Field>
+          </div>
+        </ShipmentSection> : <ShipmentSection title={w("Freight load information", "Información de la carga")}>
+          {input("commodity", w("Commodity description", "Descripción de la mercancía"), { maxLength:120 })}
+          <Field id="freightCategory" label={w("Commodity category", "Categoría de mercancía")}><SelectInput id="freightCategory" className="h-11 rounded-lg text-base" value={v.freightCategory} onChange={e => set("freightCategory",e.target.value)}>{FREIGHT_CATEGORIES.map(([key,en,es]) => <option key={key} value={key}>{w(en,es)}</option>)}</SelectInput></Field>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{FREIGHT_NUMBERS.map(([key,en,es,max], i) => <div key={key}>{input(key, w(en,es) + (i ? ` (${t("optional")})` : ""), {type:"number",min:i?0:1,max,step:1,inputMode:"numeric"})}</div>)}</div>
+        </ShipmentSection>}
+        <ShipmentSection title={w("Pickup & delivery", "Recogida y entrega")}>
+          {place("origin", t("pickup"))}{place("dest", t("delivery"))}
+          <Field id="transportNotes" label={w("Driver instructions / special handling", "Instrucciones / manejo especial")}><textarea id="transportNotes" rows={3} maxLength={1000} value={v.transportNotes ?? ""} onChange={e => set("transportNotes",e.target.value)} className="w-full rounded-lg border border-hd-gold/30 bg-[#1B222E] p-3 text-sm" /></Field>
+        </ShipmentSection>
+        <ShipmentSection title={w("Equipment & dispatch", "Equipo y despacho")}>
+          <Field id="equipment" label={t("equipment")}><SelectInput id="equipment" className="h-11 rounded-lg text-base" value={v.equipment} onChange={e => set("equipment",e.target.value)}>{EQUIPMENT.map(e => <option key={e} value={e}>{t(e)}</option>)}</SelectInput></Field>
+          {trucks.length === 0 ? <div className="rounded-xl border border-hd-gold/40 p-3">
+            <p className="text-sm font-semibold">{w("Start your shipment now", "Empieza tu envío ahora")}</p>
+            <p className="mt-1 text-sm text-[#C7CCD3]">{w("Add a truck before dispatching. A separate trailer or driver account is not required.", "Agrega un camión antes de despachar. No necesitas remolque ni una cuenta de conductor separada.")}</p>
+            <button type="button" className="mt-3 rounded-lg border border-hd-gold/40 px-3 py-2 text-sm font-semibold text-hd-gold-hi" onClick={() => setShowTruckSetup(x => !x)} aria-expanded={showTruckSetup}>{showTruckSetup ? w("Hide truck setup", "Ocultar configuración del camión") : t("addTruck")}</button>
+
+          </div> : single ? <p className="flex items-center gap-2 text-sm"><Truck className="size-4 text-hd-gold-hi"/>#{trucks[0].unitNumber} · {driverName(snapshot, assignment.driverId, t)}</p> : <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="truckId" label={t("truck")}><SelectInput id="truckId" className="h-11 rounded-lg text-base" value={v.truckId ?? ""} onChange={e => { const truck = trucks.find(u => u.id === e.target.value); setV(old => ({...old, truckId:e.target.value, driverId:truck?.driverId || old.driverId || ""})); }}><option value="">{t("choose")}</option>{trucks.filter(u=>u.status!=="maintenance").map(u => <option key={u.id} value={u.id}>#{u.unitNumber}{u.onLoad ? ` · ${t("onLoad")}` : ""}</option>)}</SelectInput></Field>
+            <Field id="driverId" label={t("driver")}><SelectInput id="driverId" className="h-11 rounded-lg text-base" value={v.driverId ?? ""} onChange={e => set("driverId",e.target.value)}><option value="">{t("choose")}</option><DriverOptions snapshot={snapshot} t={t}/></SelectInput></Field>
+          </div>}
+        </ShipmentSection>
+        <ShipmentSection title={w("Revenue & mileage", "Ingresos y millas")}>
+          <div className="grid gap-3 sm:grid-cols-3">{input("rate",t("grossRate"),{type:"number",min:0,step:"0.01",inputMode:"decimal"})}{input("loadedMiles",t("loadedMiles"),{type:"number",min:0,step:1,inputMode:"numeric"})}{input("deadheadMiles",t("deadheadMiles"),{type:"number",min:0,step:1,inputMode:"numeric"})}</div>
+        </ShipmentSection>
+        <ShipmentSection title={w("Customer & reference", "Cliente y referencia")}><ContactFields value={contact} onChange={setContact} connected={snapshot.sending.email || snapshot.sending.sms} t={t}/></ShipmentSection>
+        <ShipmentSection title={w("Dispatch readiness", "Preparación del despacho")}>
+          <ul className="space-y-3">{checks.map(row => <li key={row.label} className="flex items-center justify-between gap-2 text-sm"><span>{row.label}</span><span className={row.ok ? "font-semibold text-[#34C759]" : "font-semibold text-[#FCA5A5]"}>{row.ok ? w("Ready", "Listo") : w("Missing", "Falta")}</span></li>)}</ul>
+        </ShipmentSection>
+      </div>
+      <aside className="min-w-0 space-y-3 lg:sticky lg:top-20" aria-label={w("Shipment summary", "Resumen del envío")}>
+        <Card className="space-y-4 rounded-xl p-5">
+          <h2 className="font-bold">{w("Shipment revenue", "Ingresos del envío")}</h2>
+          <p className="text-3xl font-black tabular-nums text-hd-gold-hi">{Number.isFinite(rateCents) && rateCents > 0 ? money(rateCents,2) : "—"}</p>
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between gap-2"><dt>{t("loadedMiles")}</dt><dd>{v.loadedMiles && Number.isFinite(loadedMiles) ? `${loadedMiles} mi` : "—"}</dd></div>
+            <div className="flex justify-between gap-2"><dt>{t("deadheadMiles")}</dt><dd>{v.deadheadMiles && Number.isFinite(deadheadMiles) ? `${deadheadMiles} mi` : "—"}</dd></div>
+            <div className="flex justify-between gap-2 border-t border-hd-gold/20 pt-2"><dt>{w("Revenue per total mile", "Ingresos por milla total")}</dt><dd className="font-bold text-hd-gold-hi">{rpm > 0 ? money(rpm,2) : "—"}</dd></div>
+          </dl>
+          <p className="text-xs text-[#C7CCD3]">{w("Gross revenue, not profit. Miles are entered by you.", "Ingresos brutos, no ganancia. Tú ingresas las millas.")}</p>
+        </Card>
+        <Card className="space-y-3 rounded-xl p-5"><h2 className="flex items-center gap-2 font-bold"><MapPin className="size-4 text-hd-gold-hi"/>{w("Route", "Ruta")}</h2><p className="break-words text-sm">{[v.originCity,v.originState].filter(Boolean).join(", ") || w("Awaiting pickup", "Falta recogida")} → {[v.destCity,v.destState].filter(Boolean).join(", ") || w("Awaiting destination", "Falta destino")}</p><p className="text-sm text-[#C7CCD3]">{w("Equipment", "Equipo")}: {EQUIPMENT.includes(v.equipment as typeof EQUIPMENT[number]) ? t(v.equipment as typeof EQUIPMENT[number]) : "—"}</p></Card>
+        <Card className="space-y-3 rounded-xl p-5"><h2 className="font-bold">{w("Dispatch readiness", "Preparación del despacho")}</h2><p className="text-2xl font-bold tabular-nums">{checks.length-missing.length}/{checks.length}</p><progress className="h-2 w-full accent-hd-gold" value={checks.length-missing.length} max={checks.length}/><p className="text-sm text-[#C7CCD3]">{ready ? w("Ready to dispatch.", "Listo para despachar.") : w("Complete the missing fields before dispatch.", "Completa los datos faltantes antes de despachar.")}</p></Card>
+      </aside>
     </div>
-  );
-
-  return (
-    <>
-    {trucks.length === 0 && (
-      <section className="mb-4 rounded-xl border border-hd-gold/40 bg-[#141A24] p-3">
-        <p className="text-sm font-semibold">{w("Start your shipment now", "Empieza tu envío ahora")}</p>
-        <p className="mt-1 text-xs text-[#C7CCD3]">{w("Fill in shipment details below. Add a truck before dispatching; you do not need a trailer or a separate driver account.", "Completa los datos del envío abajo. Agrega un camión antes de despachar; no necesitas remolque ni una cuenta de conductor separada.")}</p>
-        <button type="button" className="mt-3 rounded-lg border border-hd-gold/40 px-3 py-2 text-sm font-semibold text-hd-gold-hi" onClick={() => setShowTruckSetup(value => !value)} aria-expanded={showTruckSetup}>{showTruckSetup ? w("Hide truck setup", "Ocultar configuración del camión") : t("addTruck")}</button>
-        {showTruckSetup && <div className="mt-3"><UnitForm snapshot={snapshot} kind="truck" fixedKind t={t} act={act} onDone={() => setShowTruckSetup(false)} /></div>}
-      </section>
-    )}
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      {lead && (
-        <p className="rounded-[14px] border border-hd-gold/40 bg-[#141A24] px-4 py-3 text-[14px]">
-          {t("directLead")}: {lead.pickup} → {lead.delivery}
-        </p>
-      )}
-      {hasDraft && onDraft && <p role="status" className="rounded-xl border border-hd-gold/25 bg-[#141A24] px-3 py-2 text-xs text-[#C7CCD3]">{draftStored ? w("Draft saved in this browser tab. Resume in Transports > Drafts.","Borrador guardado en esta pestaña.") : w("Draft in memory only.","Borrador solo en memoria.")}</p>}
-      <h3 className="text-[16px] font-semibold text-hd-gold-hi">{w("Vehicle","Vehículo")}</h3>
-      <GoldButton type="button" className="h-12 text-sm" onClick={() => setScanning(s => !s)}><ScanLine className="size-5" />{scanning ? w("Close VIN scanner","Cerrar escáner") : w("Scan VIN with Camera","Escanear VIN con cámara")}</GoldButton>
-      {scanning && <VinScan onUse={(nextVin, result) => { setV(old => ({ ...old, vin: nextVin, ...(result ?? {}) })); setScanning(false); }} />}
-      {input("vin", `${t("vin")} (${t("optional")})`, { maxLength: 17, autoCapitalize: "characters" })}
-      {decoded === vin && vin ? <p className="-mt-2 text-[13px] font-semibold text-[#34C759]">NHTSA ✓</p> : null}
-      <div className="grid grid-cols-3 gap-2">
-        {input("year", t("year"), { inputMode: "numeric", maxLength: 4 })}
-        {input("make", t("make"))}
-        {input("model", t("model"))}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {input("vehicleTrim", w("Trim","Versión"), { maxLength: 60 })}
-        {input("vehicleBody", w("Body style","Carrocería"), { maxLength: 60 })}
-        {input("vehicleDrive", w("Drive type","Tracción"), { maxLength: 40 })}
-        {input("vehicleColor", w("Color","Color"), { maxLength: 40 })}
-        {input("odometer", w("Odometer (mi)","Odómetro (mi)"), { inputMode: "numeric", maxLength: 12 })}
-        <Field id="vehicleCondition" label={w("Condition","Condición")}><SelectInput id="vehicleCondition" value={v.vehicleCondition ?? ""} onChange={e => set("vehicleCondition",e.target.value)}><option value="">—</option>{[["excellent","Excellent","Excelente"],["good","Good","Buena"],["fair","Fair","Regular"],["poor","Poor","Mala"]].map(([key,en,es]) => <option key={key} value={key}>{w(en,es)}</option>)}</SelectInput></Field>
-      </div>
-      {place("origin", t("pickup"))}
-      {place("dest", t("delivery"))}
-      <Field id="transportNotes" label={w("Notes / gate codes / special handling","Notas / códigos / manejo especial")}><textarea id="transportNotes" rows={3} maxLength={1000} value={v.transportNotes ?? ""} onChange={e => set("transportNotes",e.target.value)} className="w-full rounded-xl border border-hd-gold/30 bg-[#141A24] p-3 text-sm" /></Field>
-      <h3 className="text-[16px] font-semibold text-hd-gold-hi">{w("Dispatch & pricing","Despacho y tarifa")}</h3>
-      <Field id="equipment" label={t("equipment")}>
-        <SelectInput id="equipment" value={v.equipment} onChange={(e) => set("equipment", e.target.value)}>
-          {EQUIPMENT.map((e) => (
-            <option key={e} value={e}>
-              {t(e)}
-            </option>
-          ))}
-        </SelectInput>
-      </Field>
-      {input("commodity", `${t("commodity")} (${t("optional")})`)}
-      <div className="grid grid-cols-3 gap-2">
-        {input("rate", t("grossRate"), { type: "number", min: 0, step: "0.01", inputMode: "decimal" })}
-        {input("loadedMiles", t("loadedMiles"), { type: "number", min: 0, inputMode: "numeric" })}
-        {input("deadheadMiles", t("deadheadMiles"), { type: "number", min: 0, inputMode: "numeric" })}
-      </div>
-      <p className="rounded-[14px] border border-hd-gold/40 bg-[#141A24] px-4 py-3 text-[15px] font-semibold" aria-live="polite">
-        <span className="text-gold text-[24px] font-black tabular-nums">{rpm ? money(rpm, 2) : "—"}</span> {t("perMile")}
-      </p>
-      {!single && (
-        <div className="grid grid-cols-2 gap-2">
-          <Field id="truckId" label={t("truck")}>
-            <SelectInput
-              id="truckId"
-              value={v.truckId ?? ""}
-              onChange={(e) => {
-                const truck = trucks.find((u) => u.id === e.target.value);
-                setV((old) => ({ ...old, truckId: e.target.value, driverId: truck?.driverId || old.driverId || "" }));
-              }}
-            >
-              <option value="">{t("choose")}</option>
-              {trucks
-                .filter((u) => u.status !== "maintenance")
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    #{u.unitNumber}
-                    {u.onLoad ? ` · ${t("onLoad")}` : ""}
-                  </option>
-                ))}
-            </SelectInput>
-          </Field>
-          <Field id="driverId" label={t("driver")}>
-            <SelectInput id="driverId" value={v.driverId ?? ""} onChange={(e) => set("driverId", e.target.value)}>
-              <option value="">{t("choose")}</option>
-              <DriverOptions snapshot={snapshot} t={t} />
-            </SelectInput>
-          </Field>
+    <Dialog.Root open={preview} onOpenChange={setPreview}>
+      <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/70"/>
+      <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border border-hd-gold/40 bg-[#141A24] p-5 text-[#F4F1EA]">
+        <Dialog.Title className="text-xl font-bold">{w("Shipment preview", "Vista previa del envío")}</Dialog.Title>
+        <dl className="mt-4 space-y-3 text-sm">{[[w("Cargo","Carga"),kind==="auto"?[v.year,v.make,v.model,vin].filter(Boolean).join(" · ") : [v.commodity,v.freightWeightLbs ? v.freightWeightLbs+" lb" : ""].filter(Boolean).join(" · ")],[w("Pickup","Recogida"),[v.originStreet,v.originCity,v.originState,v.pickupDate].filter(Boolean).join(" · ")],[w("Delivery","Entrega"),[v.destStreet,v.destCity,v.destState,v.deliveryDate].filter(Boolean).join(" · ")],[w("Gross revenue","Ingresos brutos"),Number.isFinite(rateCents)&&rateCents>0?money(rateCents,2):"—"],[w("Truck","Camión"),trucks.find(x=>x.id===assignment.truckId)?.unitNumber],[w("Customer","Cliente"),contact.contactName]].map(([label,value]) => <div className="border-b border-hd-gold/15 pb-2" key={label}><dt className="text-[#C7CCD3]">{label}</dt><dd className="mt-1 font-semibold">{value || "—"}</dd></div>)}</dl>
+        <Dialog.Description className="mt-4 text-sm">{w("Preview only. No shipment has been created.", "Solo vista previa. No se ha creado ningún envío.")}</Dialog.Description>
+        <GoldButton type="button" className="mt-4 h-11 rounded-lg" onClick={() => setPreview(false)}>{w("Close preview", "Cerrar vista previa")}</GoldButton>
+      </Dialog.Content></Dialog.Portal>
+    </Dialog.Root>
+    <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-hd-gold/25 bg-[#0F1A2B] px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6" aria-label={w("Shipment actions", "Acciones del envío")}>
+      <div className="mx-auto flex max-w-[1800px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 text-xs text-[#C7CCD3]" aria-live="polite">{error ? <span className="text-[#FCA5A5]" role="alert">{error}</span> : ready ? w("All required fields ready.", "Todos los datos requeridos están listos.") : `${w("Missing", "Faltan")}: ${missing.length} · ${missing[0]?.label ?? ""}`}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {onDraft && !lead && <button type="button" className="rounded-lg border border-hd-gold/25 px-3 py-2 text-sm" onClick={() => { onDraft(currentDraft()); setSaved(true); onSaveDraft?.(); }}>{saved ? w("Draft saved", "Borrador guardado") : w("Save Draft", "Guardar borrador")}</button>}
+          <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-hd-gold/40 px-3 py-2 text-sm font-semibold" onClick={() => setPreview(true)}><Eye className="size-4"/>{w("Preview", "Vista previa")}</button>
+          <GoldButton type="submit" loading={busy} disabled={!ready} className="h-11 w-auto flex-1 rounded-lg px-4 text-sm shadow-none sm:flex-none">{w("Create & dispatch load", "Crear y despachar carga")}</GoldButton>
         </div>
-      )}
-      <ContactFields value={contact} onChange={setContact} connected={snapshot.sending.email || snapshot.sending.sms} t={t} />
-      {error && (
-        <p role="alert" className="text-[14px] font-medium text-[#E5484D]">
-          {error}
-        </p>
-      )}
-      {trucks.length === 0 && <p className="text-sm text-[#C7CCD3]" role="status">{w("Add a truck above to dispatch this shipment. Your unfinished details can remain as a draft in this browser tab.", "Agrega un camión arriba para despachar este envío. Los datos sin terminar pueden quedar como borrador en esta pestaña.")}</p>}
-      <GoldButton type="submit" loading={busy} disabled={trucks.length === 0}>
-        {w("Create & dispatch load", "Crear y despachar carga")}
-      </GoldButton>
-    </form>
-    </>
-  );
+      </div>
+    </footer>
+  </form></>;
 }
-
 export function UnitForm({
   snapshot,
   kind: initial,
@@ -290,7 +258,7 @@ export function UnitForm({
   act: Act;
   onDone: () => void;
 }) {
-  const [v, setV] = useState<Values>({ kind: initial });
+  const [v, setV] = useState<ShipmentValues>({ kind: initial });
   const [busy, setBusy] = useState(false);
   const set = (key: string, value: string) => setV((old) => ({ ...old, [key]: value }));
   async function submit(event: FormEvent) {

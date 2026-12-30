@@ -61,6 +61,16 @@ export type FleetLoad = {
   make: string;
   model: string;
   commodity: string;
+  // Additive web shipment details; legacy/native records can omit them.
+  shipmentKind?: "auto" | "freight";
+  freightCategory?: string;
+  freightWeightLbs?: number;
+  freightLengthIn?: number;
+  freightWidthIn?: number;
+  freightHeightIn?: number;
+  freightPieces?: number;
+  freightPallets?: number;
+  freightLoadValue?: number;
   rateCents: number;
   loadedMiles: number;
   deadheadMiles: number;
