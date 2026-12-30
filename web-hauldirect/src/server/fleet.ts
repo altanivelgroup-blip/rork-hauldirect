@@ -48,6 +48,7 @@ function toUnit(doc: FsDoc, loads: FleetLoad[]): FleetUnit {
   const details = Object.fromEntries(EQUIPMENT_DETAIL_FIELDS.filter(key => str(doc,key)).map(key => [key, str(doc,key)]));
   return {
     id: doc.id,
+    revision: doc.updateTime,
     kind: str(doc, "kind") === "trailer" ? "trailer" : "truck",
     unitNumber: str(doc, "unitNumber"),
     specs: str(doc, "specs"),
@@ -75,8 +76,9 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
     const loads = all
       .filter((load) => load.driverId === user.driver.id)
       .map((load) => ({ ...load, contact: { name: "", email: "", phone: "", lang: "en" as const, autoSend: false }, invoiceId: "" }));
-    const mine = new Set(loads.map((load) => load.truckId));
+    const mine = new Set(loads.filter(load=>load.status !== "delivered").map((load) => load.truckId));
     return {
+      equipmentVersion: 1,
       me: { role: "driver", driverId: user.driver.id, name: user.driver.name },
       units: units.filter((unit) => mine.has(unit.id) || unit.driverId === user.driver.id),
       loads,
@@ -98,6 +100,7 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
   const rated = all.filter((load) => load.status !== "delivered" || recent.has(load.id));
   const miles = rated.reduce((sum, l) => sum + l.loadedMiles + l.deadheadMiles, 0);
   return {
+    equipmentVersion: 1,
     me: { role: "owner", driverId: OWNER_DRIVER, name: user.email },
     units,
     loads: all,
@@ -349,6 +352,7 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
     if (editing && !/^[A-Za-z0-9_-]{1,100}$/.test(id)) invalid("Unknown unit.");
     const existing = editing ? await fsGet(account, UNITS, id) : null;
     if (editing && !existing) throw new DispatchError("That unit isn't on the roster.", "not_found", 404);
+    if (existing && body.expectedRevision !== undefined && (typeof body.expectedRevision !== "string" || body.expectedRevision !== existing.updateTime)) throw new DispatchError("Equipment changed. Refresh before editing.", "stale",409);
     const kind = existing ? (str(existing, "kind") === "trailer" ? "trailer" : "truck") : body.kind === "trailer" ? "trailer" : "truck";
     const unitNumber = text(body, "unitNumber", 20);
     if (!unitNumber) invalid("Enter a unit number.");

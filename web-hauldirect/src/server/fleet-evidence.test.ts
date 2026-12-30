@@ -143,3 +143,18 @@ describe("transactional pickup and delivery evidence requirements", () => {
     expect(mock.doc?.fields.status).toBe("in_transit");
   });
 });
+
+describe("equipment authorization and stale revision", () => {
+  it("does not let an assigned driver create or edit carrier equipment", async () => {
+    for (const action of ["addUnit","editUnit"]) {
+      await expect(fleetAction(account,driver,{action,id:"truck",kind:"truck",unitNumber:"01"},"https://example.invalid")).rejects.toMatchObject({status:403});
+    }
+    expect(mock.patch).not.toHaveBeenCalled();
+  });
+  it("rejects a stale native equipment edit before writing", async () => {
+    mock.doc = {id:"truck",updateTime:"current",fields:{kind:"truck",unitNumber:"01",driverId:"owner"}};
+    await expect(fleetAction(account,owner,{action:"editUnit",id:"truck",unitNumber:"02",expectedRevision:"old"},"https://example.invalid")).rejects.toMatchObject({code:"stale",status:409});
+    expect(mock.patch).not.toHaveBeenCalled();
+    expect(mock.doc.fields.unitNumber).toBe("01");
+  });
+});

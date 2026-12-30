@@ -24,6 +24,7 @@ export type FleetUnit = {
   driverId: string;
   onLoad: boolean;
   details?: EquipmentDetails;
+  revision?: string;
 };
 
 export type FleetLoad = {
@@ -96,6 +97,7 @@ export type FleetKpis = {
 };
 
 export type FleetSnapshot = {
+  equipmentVersion?: 1;
   me: { role: "owner" | "driver"; driverId: string; name: string };
   units: FleetUnit[];
   loads: FleetLoad[];
