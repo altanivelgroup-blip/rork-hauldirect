@@ -7,13 +7,28 @@ import type { ReactNode } from "react";
 import { GoldButton } from "@/components/hd/brand";
 import { operatorFetch } from "@/components/hd/operator-shell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { CARD_THEMES, cardGradient, cardTheme, normalizeCardAccent } from "@/lib/card-theme";
+import { CARD_THEMES, normalizeCardAccent } from "@/lib/card-theme";
 import type { CardAccent } from "@/lib/card-theme";
 import type { Lang } from "@/lib/fleet-i18n";
 
 type Appearance = { accent: CardAccent; role: "owner" | "driver" };
 type AppearanceContextValue = { query: ReturnType<typeof useAppearanceQuery>; draft: CardAccent | null; preview: (accent: CardAccent | null) => void; save: (accent: CardAccent) => Promise<void> };
 const Context = createContext<AppearanceContextValue | null>(null);
+
+// Workspace Ruby red is a true red. The QR business card keeps its independent palette.
+const WORKSPACE_THEMES = {
+  ...CARD_THEMES,
+  red: { ...CARD_THEMES.red, light: "#FF453A", base: "#EF2525", dark: "#B91C1C" },
+} as const;
+
+function workspaceTheme(value: unknown) {
+  return WORKSPACE_THEMES[normalizeCardAccent(value)];
+}
+
+function workspaceGradient(value: unknown) {
+  const { light, base, dark } = workspaceTheme(value);
+  return `linear-gradient(135deg, ${light}, ${base} 60%, ${dark})`;
+}
 
 function useAppearanceQuery(user: User) {
   return useQuery({
@@ -33,7 +48,7 @@ export function AppearanceProvider({ user, children }: { user: User; children: R
   useEffect(() => {
     const root = document.documentElement;
     const prior = ["--hd-gold", "--hd-gold-hi"].map((v) => root.style.getPropertyValue(v));
-    const theme = cardTheme(accent);
+    const theme = workspaceTheme(accent);
     root.style.setProperty("--hd-gold", theme.base);
     root.style.setProperty("--hd-gold-hi", theme.light);
     return () => {
@@ -98,10 +113,10 @@ export function AppearanceButton({ lang = "en", className = "" }: { lang?: Lang;
               <fieldset disabled={busy} className="space-y-3">
                 <legend className="mb-3 text-[14px] font-semibold">{es ? "Color de la interfaz" : "Dashboard accent color"}</legend>
                 <div className="grid grid-cols-2 gap-3">
-                  {Object.entries(CARD_THEMES).map(([key, theme]) => (
+                  {Object.entries(WORKSPACE_THEMES).map(([key, theme]) => (
                     <label key={key} className="flex min-h-[66px] cursor-pointer items-center gap-2 rounded-2xl border bg-[#141A24] p-3 text-[13px] font-semibold" style={{ borderColor: selection === key ? theme.base : "#ffffff20" }}>
                       <input type="radio" name="dashboardAccent" value={key} checked={selection === key} onChange={() => { preview(normalizeCardAccent(key)); setSaved(false); setError(""); }} className="sr-only" />
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full text-[#0A0C10]" style={{ background: cardGradient(key) }}>{selection === key && <Check className="size-4" />}</span>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full text-[#0A0C10]" style={{ background: workspaceGradient(key) }}>{selection === key && <Check className="size-4" />}</span>
                       {theme[lang]}
                     </label>
                   ))}
