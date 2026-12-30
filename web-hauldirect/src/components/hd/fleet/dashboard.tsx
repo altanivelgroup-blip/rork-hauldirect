@@ -235,7 +235,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
           {view === "tracking" && <TrackingCenter user={user} lang={lang} initialKey={trackingFocus} onMessages={key => { setMessageFocus(key); setView("messages"); }} />}
           {view === "messages" && <><MessageCenter user={user} lang={lang} initialKey={messageFocus}/>{owner && <details className="mt-5 rounded-xl border border-hd-gold/25 p-4"><summary className="cursor-pointer font-semibold">{w("Customer transport requests","Solicitudes de clientes")} ({data.leads.length})</summary><WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages></details>}</>}
           {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} />}
-          {view === "maintenance" && owner && <MaintenanceWorkspace user={user} lang={lang} onEquipment={() => setView("dispatch")} />}
+          {view === "maintenance" && owner && <MaintenanceWorkspace user={user} lang={lang} />}
           {view === "dispatch" && <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div>
