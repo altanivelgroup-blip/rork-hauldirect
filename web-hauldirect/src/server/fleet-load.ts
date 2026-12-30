@@ -62,6 +62,12 @@ export function toLoad(doc: FsDoc): FleetLoad {
     make: s("make"),
     model: s("model"),
     commodity: s("commodity"),
+    ...(s("shipmentKind") === "auto" ? { shipmentKind: "auto" as const } : s("shipmentKind") === "freight" ? {
+      shipmentKind: "freight" as const, freightCategory: s("freightCategory"),
+      freightWeightLbs: num(doc, "freightWeightLbs"), freightLengthIn: num(doc, "freightLengthIn"),
+      freightWidthIn: num(doc, "freightWidthIn"), freightHeightIn: num(doc, "freightHeightIn"),
+      freightPieces: num(doc, "freightPieces"), freightPallets: num(doc, "freightPallets"), freightLoadValue: num(doc, "freightLoadValue"),
+    } : {}),
     rateCents: num(doc, "rateCents"),
     loadedMiles: num(doc, "loadedMiles"),
     deadheadMiles: num(doc, "deadheadMiles"),

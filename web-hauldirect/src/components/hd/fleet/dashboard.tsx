@@ -18,13 +18,15 @@ import { CardPanel, InvoiceBadge, InvoicePanel } from "@/components/hd/fleet/bil
 import { EvidenceActions } from "@/components/hd/fleet/evidence";
 import type { OpenEvidence } from "@/components/hd/fleet/evidence";
 import { defaultEvidencePhase, missingEvidenceForAdvance, phaseComplete, requiredEvidenceForAdvance } from "@/lib/evidence";
-import { Drawer, DriverOptions, LoadForm, SignoffSection, UnitForm, driverName, translator } from "@/components/hd/fleet/forms";
+import { Drawer, DriverOptions, SignoffSection, UnitForm, driverName, translator } from "@/components/hd/fleet/forms";
 import type { Act, T } from "@/components/hd/fleet/forms";
 import { operatorFetch } from "@/components/hd/operator-shell";
 import { money, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase } from "@/lib/fleet";
 import type { Lang } from "@/lib/fleet-i18n";
 import { cn } from "@/lib/utils";
+import { ShipmentWorkspace } from "@/components/hd/fleet/shipment-workspace";
+import { freightSummary } from "@/lib/shipment-creation";
 
 const small = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-hd-gold/40 px-3.5 text-[13px] font-semibold text-hd-gold-hi active:scale-95 disabled:opacity-50";
 const compactSelect = "h-9 rounded-[10px] text-[14px]";
@@ -159,6 +161,23 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
     </section>
   ) : null;
 
+  // Shipment creation is a dedicated page, not a narrow drawer. Other
+  // drawers (equipment, invoice, card and evidence) retain their workflows.
+  if (form === "load" && data && owner) return <ShipmentWorkspace
+    key={leadId || "new"} snapshot={data} trucks={trucks} single={single} act={act} lang={lang}
+    lead={data.leads.find(l => l.id === leadId)} draft={leadId ? null : draft}
+    onDraft={leadId ? undefined : updateDraft} draftStored={draftStored} error={error}
+    topActions={<><AppearanceButton lang={lang}/><LanguageToggle lang={lang} onChange={onLang}/></>}
+    onClose={closeForm}
+    onDone={() => {
+      if (!leadId) updateDraft(null);
+      closeForm();
+      setTransportRevision(revision => revision + 1);
+      if (view === "dispatch") { setDispatchFilter("active"); setDispatchSearch(""); setTruckFilter(""); setDriverFilter(""); }
+      else setView("transports");
+    }}
+  />;
+
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -281,9 +300,8 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
             </aside>
           </div>
           </>}
-          <Drawer open={form !== null} title={form === "load" ? workspaceLabel(lang,"Create Shipment / Load","Crear envío / carga") : t("addUnit")} onClose={closeForm}>
+          <Drawer open={form === "truck" || form === "trailer"} title={t("addUnit")} onClose={closeForm}>
             {error && <p role="alert" className="mb-3 text-[14px] font-medium text-[#E5484D]">{error}</p>}
-            {form === "load" && <LoadForm key={leadId} lead={data.leads.find((l) => l.id === leadId)} snapshot={data} trucks={trucks} single={single} t={t} act={act} lang={lang} draft={leadId ? null : draft} onDraft={leadId ? undefined : updateDraft} draftStored={draftStored} onDone={() => { if (!leadId) updateDraft(null); closeForm(); setTransportRevision(v => v + 1); if (view === "dispatch") { setDispatchFilter("active"); setDispatchSearch(""); setTruckFilter(""); setDriverFilter(""); } else setView("transports"); }} />}
             {(form === "truck" || form === "trailer") && <UnitForm key={form} snapshot={data} kind={form} t={t} act={act} onDone={closeForm} />}
           </Drawer>
           <Drawer open={Boolean(billing)} title={t("invoice")} onClose={() => setInvoiceLoadId("")}>
@@ -300,8 +318,9 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
                 <p className="text-[14px] text-[#F4F1EA]/60">
                   {signing.reference} · {signing.originCity}, {signing.originState} → {signing.destCity}, {signing.destState}
                 </p>
-                {(signing.originStreet || signing.destStreet || signing.transportNotes || signing.vin) && <Card className="text-sm">
+                {(signing.originStreet || signing.destStreet || signing.transportNotes || signing.vin || signing.shipmentKind === "freight") && <Card className="text-sm">
                   {signing.vin && <p className="font-mono text-hd-gold-hi">{signing.vin}</p>}
+                  {signing.shipmentKind === "freight" && <div><p className="font-semibold">{signing.commodity}</p><p className="text-[#C7CCD3]">{freightSummary(signing, lang)}</p></div>}
                   <p className="mt-2 font-semibold">{t("pickup")}</p><p className="text-[#C7CCD3]">{[signing.originBusiness,signing.originStreet,signing.originCity,signing.originState,signing.originZip].filter(Boolean).join(", ")}</p>
                   {(signing.originContactName || signing.originContactPhone) && <p>{signing.originContactName} {signing.originContactPhone && <a className="text-hd-gold-hi" href={`tel:${signing.originContactPhone.replace(/[^\d+]/g,"")}`}>{signing.originContactPhone}</a>}</p>}
                   <p className="mt-2 font-semibold">{t("delivery")}</p><p className="text-[#C7CCD3]">{[signing.destBusiness,signing.destStreet,signing.destCity,signing.destState,signing.destZip].filter(Boolean).join(", ")}</p>
@@ -513,7 +532,7 @@ function LoadCards({ title, loads, snapshot, fleet, t, act, busyId, onSignoff, o
                 <Badge tone={load.status === "delivered" ? "success" : load.status === "booked" ? "silver" : "gold"}>{t(load.status)}</Badge>
               </div>
               <h3 className="mt-2 break-words text-lg font-bold">{vehicleLabel(load)}</h3>
-              <p className="mt-1 break-all font-mono text-xs text-[#F4F1EA]/55">{load.vin || t(load.equipment)}</p>
+              <p className="mt-1 break-all font-mono text-xs text-[#F4F1EA]/55">{load.shipmentKind === "freight" ? freightSummary(load, lang) || t(load.equipment) : load.vin || t(load.equipment)}</p>
               <div className="mt-4 grid gap-3 rounded-[14px] border border-hd-gold/15 bg-[#0A0C10]/30 p-3">
                 <div><p className="text-xs font-semibold text-hd-gold-hi">{t("pickup")}</p><p className="break-words font-semibold">{[load.originCity, load.originState].filter(Boolean).join(", ") || "—"}</p><p className="text-xs text-[#F4F1EA]/60">{load.pickupDate || "—"} {load.pickupStart}{load.pickupEnd && `–${load.pickupEnd}`}</p></div>
                 <div className="border-t border-hd-gold/15 pt-3"><p className="text-xs font-semibold text-hd-gold-hi">{t("delivery")}</p><p className="break-words font-semibold">{[load.destCity, load.destState].filter(Boolean).join(", ") || "—"}</p><p className="text-xs text-[#F4F1EA]/60">{load.deliveryDate || "—"} {load.deliveryStart}{load.deliveryEnd && `–${load.deliveryEnd}`}</p></div>
@@ -590,7 +609,7 @@ function LoadTable({
                   </td>
                   <td className={cell}>
                     <p>{[load.year, load.make, load.model].filter(Boolean).join(" ") || load.commodity || "—"}</p>
-                    <p className="font-mono text-[12px] text-[#F4F1EA]/55">{load.vin || t(load.equipment)}</p>
+                    <p className="font-mono text-[12px] text-[#F4F1EA]/55">{load.shipmentKind === "freight" ? freightSummary(load, lang) || t(load.equipment) : load.vin || t(load.equipment)}</p>
                   </td>
                   <td className={cell}>
                     <LoadAssignment load={load} snapshot={snapshot} fleet={fleet} t={t} act={act} />
