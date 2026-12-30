@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Badge, GoldButton } from "@/components/hd/brand";
 import { Field, TextInput } from "@/components/hd/fields";
 import { ApiError, operatorFetch } from "@/components/hd/operator-shell";
-import { OperatorBar, OperatorGate } from "@/components/hd/operator-chrome";
+import { OperatorWorkspace, OperatorGate } from "@/components/hd/operator-chrome";
 import { getPublicConfig } from "@/lib/config.functions";
 import { addDays } from "@/lib/haul";
 import { seo } from "@/lib/seo";
@@ -95,8 +95,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-      <OperatorBar email={email} active="schedule" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))} />
+    <OperatorWorkspace email={email} active="schedule" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))}>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">DISPATCH</p>
@@ -204,7 +203,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
           </aside>
         </div>
       )}
-    </div>
+    </OperatorWorkspace>
   );
 }
 

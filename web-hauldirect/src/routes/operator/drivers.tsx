@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { Badge, GoldButton } from "@/components/hd/brand";
 import { Field, TextInput } from "@/components/hd/fields";
-import { OperatorBar, OperatorGate } from "@/components/hd/operator-chrome";
+import { OperatorWorkspace, OperatorGate } from "@/components/hd/operator-chrome";
 import { operatorFetch } from "@/components/hd/operator-shell";
 import { getPublicConfig } from "@/lib/config.functions";
 import type { DriverProfile } from "@/lib/haul";
@@ -37,8 +37,7 @@ function DriversDesk({ user, email, auth }: { user: User; email: string; auth: i
     queryFn: () => operatorFetch<{ drivers: DriverProfile[] }>(user, "/api/operator/drivers"),
   });
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-      <OperatorBar email={email} active="drivers" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))} />
+    <OperatorWorkspace email={email} active="drivers" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))}>
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div>
           <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">CREW</p>
@@ -86,7 +85,7 @@ function DriversDesk({ user, email, auth }: { user: User; email: string; auth: i
         </div>
         <AddDriver user={user} onDone={() => void query.refetch()} />
       </div>
-    </div>
+    </OperatorWorkspace>
   );
 }
 

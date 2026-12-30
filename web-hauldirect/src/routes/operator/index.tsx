@@ -22,7 +22,7 @@ import { toast } from "sonner";
 
 import { AppearanceProvider } from "@/components/hd/appearance";
 import { Badge, Card } from "@/components/hd/brand";
-import { OperatorBar } from "@/components/hd/operator-chrome";
+import { OperatorWorkspace } from "@/components/hd/operator-chrome";
 import {
   ApiError,
   NotConnected,
@@ -175,8 +175,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
   const loading = query.isPending;
 
   return (
-    <div className="relative mx-auto w-full max-w-[1180px] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-      <OperatorBar email={email} active="requests" onSignOut={() => void signOut()} />
+    <OperatorWorkspace email={email} active="requests" onSignOut={() => void signOut()}>
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -291,7 +290,7 @@ function Dashboard({ auth, user, email }: { auth: Auth; user: User; email: strin
           ))}
         </ul>
       )}
-    </div>
+    </OperatorWorkspace>
   );
 }
 

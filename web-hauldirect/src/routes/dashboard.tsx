@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AppearanceProvider } from "@/components/hd/appearance";
 import { Card, Wordmark } from "@/components/hd/brand";
 import { FleetDashboard, LanguageToggle } from "@/components/hd/fleet/dashboard";
+import { parseWorkspaceView } from "@/components/hd/fleet/workspace";
 import { OperatorBackdrop } from "@/components/hd/operator-shell";
 import { getPublicConfig } from "@/lib/config.functions";
 import { translate } from "@/lib/fleet-i18n";
@@ -14,6 +15,7 @@ import { getOperatorAuth } from "@/lib/firebase-client";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/dashboard")({
+  validateSearch: (search: Record<string, unknown>): { view?: import("@/components/hd/fleet/workspace").WorkspaceView; create?: boolean } => ({ view: parseWorkspaceView(search.view), create: search.create === true ? true : undefined }),
   loader: () => getPublicConfig(),
   head: (ctx) => ({
     meta: [...seo(ctx, { title: "Dispatch Dashboard · HaulDirect" }).meta, { name: "robots", content: "noindex" }],
@@ -23,6 +25,7 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardPage() {
   const { firebase } = Route.useLoaderData();
+  const { view, create } = Route.useSearch();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [lang, setLang] = useState<Lang>("en");
 
@@ -63,7 +66,7 @@ function DashboardPage() {
     <OperatorBackdrop>
       <div className="relative">
         {user ? (
-          <AppearanceProvider key={user.uid} user={user}><FleetDashboard user={user} lang={lang} onLang={changeLang} onSignOut={() => void signOut()} /></AppearanceProvider>
+          <AppearanceProvider key={user.uid} user={user}><FleetDashboard key={`${user.uid}:${view ?? "default"}:${create ? "create" : ""}`} user={user} initialView={view} initialCreate={create} lang={lang} onLang={changeLang} onSignOut={() => void signOut()} /></AppearanceProvider>
         ) : (
           <div className="grid min-h-dvh place-items-center px-5">
             {user === undefined ? (

@@ -53,14 +53,14 @@ export function LanguageToggle({ lang, onChange }: { lang: Lang; onChange: (lang
   );
 }
 
-export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; lang: Lang; onLang: (l: Lang) => void; onSignOut: () => void }) {
+export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, initialCreate }: { user: User; lang: Lang; onLang: (l: Lang) => void; onSignOut: () => void; initialView?: WorkspaceView; initialCreate?: boolean }) {
   const t = translator(lang);
   const client = useQueryClient();
   const key = ["fleet", user.uid];
   const query = useQuery({ queryKey: key, queryFn: () => operatorFetch<FleetSnapshot>(user, "/api/fleet"), refetchInterval: 10_000, retry: 1 });
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
-  const [form, setForm] = useState<"load" | "truck" | "trailer" | null>(null);
+  const [form, setForm] = useState<"load" | "truck" | "trailer" | null>(() => initialCreate ? "load" : null);
   const [signoffId, setSignoffId] = useState("");
   const [signoffPhase, setSignoffPhase] = useState<Phase>("pickup");
   const [fleetWanted, setFleetWanted] = useState(false);
@@ -69,7 +69,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const [invoiceLoadId, setInvoiceLoadId] = useState("");
   const [cardOpen, setCardOpen] = useState(false);
   const [leadId, setLeadId] = useState("");
-  const [view, setView] = useState<WorkspaceView>("home");
+  const [selectedView, setView] = useState<WorkspaceView | undefined>(initialView);
   const [messageFocus, setMessageFocus] = useState("");
   const [trackingFocus, setTrackingFocus] = useState("");
   const [dispatchFilter, setDispatchFilter] = useState<DispatchFilter>("active");
@@ -105,6 +105,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   const data = query.data;
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const owner = data?.me.role === "owner";
+  const view = owner ? (selectedView ?? "dispatch") : (selectedView === "maintenance" || selectedView === "directory" ? "home" : selectedView ?? "home");
   const trucks = data?.units.filter((u) => u.kind === "truck") ?? [];
   const fleet = trucks.length >= 2 || (fleetWanted && trucks.length >= 1);
   const single = !fleet;
@@ -187,16 +188,10 @@ export function FleetDashboard({ user, lang, onLang, onSignOut }: { user: User; 
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-28 sm:pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/" aria-label={w("HaulDirect home", "Inicio de HaulDirect")}>
-          <Wordmark size="sm" />
-        </Link>
+        {owner ? <button type="button" onClick={() => setView("dispatch")} aria-label={w("HaulDirect Dispatch", "Despacho de HaulDirect")}><Wordmark size="sm" /></button> : <Link to="/" aria-label={w("HaulDirect home", "Inicio de HaulDirect")}><Wordmark size="sm" /></Link>}
         <div className="flex flex-wrap items-center gap-2">
           {owner && <button type="button" onClick={startNew} className={cn(small, "bg-gold text-[#0A0C10] sm:hidden")}><Plus className="size-4" />{w("Create Load", "Crear carga")}</button>}
-          {data && (
-            <Link to={owner ? "/operator" : "/driver"} className={small}>
-              {t(owner ? "requests" : "driverHome")}
-            </Link>
-          )}
+          {data && !owner && <Link to="/driver" className={small}>{t("driverHome")}</Link>}
           <button type="button" className={small} onClick={() => setCardOpen(true)} disabled={!data}>
             <QrCode className="size-4" /> {t("myCard")}
           </button>
