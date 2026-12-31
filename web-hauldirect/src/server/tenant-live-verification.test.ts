@@ -56,6 +56,14 @@ async function api(label:string, token:string | undefined, tenant:string, resour
 
 describe.skipIf(!isLiveBranch)("Phase 10B live isolated Firebase (no mocks)",()=>{
   it("secure connection and live two-carrier isolation, admission limits and truck capacity",async()=>{
+    const rawCredential=process.env.HD_TENANT_TEST_SERVICE_ACCOUNT;
+    assert("service-account secret present",typeof rawCredential==="string" && rawCredential.length>0);
+    let parsedCredential: Record<string,unknown> | null=null;
+    try { parsedCredential=JSON.parse(rawCredential ?? "") as Record<string,unknown>; } catch {}
+    assert("service-account secret is an unwrapped JSON object",!!parsedCredential && typeof parsedCredential==="object" && !Array.isArray(parsedCredential));
+    assert("service-account JSON matches dedicated Firebase project",parsedCredential?.project_id===project);
+    assert("service-account email matches the restricted sandbox identity",parsedCredential?.client_email==="hauldirect-tenant-test@hauldirect-tenant-test-a1.iam.gserviceaccount.com");
+    assert("service-account private key is PEM format",typeof parsedCredential?.private_key==="string" && parsedCredential.private_key.startsWith("-----BEGIN PRIVATE KEY-----"));
     const account=tenantSandboxAccount();
     assert("exact sandbox service-account project",account?.project_id===project && account.client_email==="hauldirect-tenant-test@hauldirect-tenant-test-a1.iam.gserviceaccount.com");
     if (!account) throw Error("No sandbox account");
