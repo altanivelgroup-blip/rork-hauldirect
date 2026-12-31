@@ -39,10 +39,10 @@ it("accepts valid Firebase-signature fixtures for their own projects but never a
   const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);
   const b64=(value:Uint8Array)=>btoa(String.fromCharCode(...value)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
   const enc=(value:unknown)=>b64(new TextEncoder().encode(JSON.stringify(value)));
-  const sign=async (aud:string)=>{
+  const sign=async (aud:string,emailVerified=false)=>{
     const h=enc({alg:"RS256",kid:"fixture-key"});
     const now=Math.floor(Date.now()/1000);
-    const p=enc({aud,iss:"https://securetoken.google.com/"+aud,iat:now,exp:now+600,sub:"fixture-uid",email:"fixture@example.invalid"});
+    const p=enc({aud,iss:"https://securetoken.google.com/"+aud,iat:now,exp:now+600,sub:"fixture-uid",email:"fixture@example.invalid",email_verified:emailVerified});
     const signature=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",pair.privateKey,new TextEncoder().encode(h+"."+p));
     return h+"."+p+"."+b64(new Uint8Array(signature));
   };
@@ -51,7 +51,9 @@ it("accepts valid Firebase-signature fixtures for their own projects but never a
   try {
     const live=await sign("hauldirect-16e5a"), project="hauldirect-tenant-test-a1", test=await sign(project);
     expect(await checkFirebaseIdToken(live)).toMatchObject({ok:true,operator:{uid:"fixture-uid"}});
-    expect(await checkTenantSandboxToken(test,project)).toMatchObject({ok:true,operator:{uid:"fixture-uid"}});
+    expect(await checkTenantSandboxToken(test,project)).toMatchObject({ok:true,operator:{uid:"fixture-uid",emailVerified:false}});
+    expect(await checkTenantSandboxToken(await sign(project,true),project)).toMatchObject({ok:true,operator:{uid:"fixture-uid",emailVerified:true}});
+    expect(await checkFirebaseIdToken(await sign("hauldirect-16e5a",true))).toEqual({ok:true,operator:{uid:"fixture-uid",email:"fixture@example.invalid"}});
     expect(await checkFirebaseIdToken(test)).toMatchObject({ok:false,reason:"wrong_project"});
     expect(await checkTenantSandboxToken(live,project)).toMatchObject({ok:false,reason:"wrong_project"});
     const parts=live.split(".");

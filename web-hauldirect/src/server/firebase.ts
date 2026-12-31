@@ -311,7 +311,7 @@ async function securetokenKeys(): Promise<Jwk[]> {
   return json.keys;
 }
 
-export type VerifiedOperator = { uid: string; email: string };
+export type VerifiedOperator = { uid: string; email: string; emailVerified?: boolean };
 export type TokenCheck = { ok: true; operator: VerifiedOperator } | { ok: false; reason: string };
 
 // Checks a Firebase ID token of hauldirect-16e5a. A rejection carries a short reason code (never token contents)
@@ -339,7 +339,7 @@ async function checkToken(idToken: string, project: string = FIREBASE_PROJECT_ID
   if (parts.length !== 3) return fail("malformed");
   const [headerB64, payloadB64, signatureB64] = parts as [string, string, string];
   let header: { alg?: string; kid?: string };
-  let payload: { aud?: string; iss?: string; exp?: number; iat?: number; sub?: string; email?: string };
+  let payload: { aud?: string; iss?: string; exp?: number; iat?: number; sub?: string; email?: string; email_verified?: boolean };
   try {
     header = JSON.parse(new TextDecoder().decode(base64UrlDecode(headerB64)));
     payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
@@ -372,5 +372,6 @@ async function checkToken(idToken: string, project: string = FIREBASE_PROJECT_ID
     base64UrlDecode(signatureB64),
     new TextEncoder().encode(`${headerB64}.${payloadB64}`),
   );
-  return valid ? { ok: true, operator: { uid: payload.sub, email: payload.email.toLowerCase() } } : fail("bad_signature");
+  // Preserve the production token result shape; only sandbox invitation redemption needs this claim.
+  return valid ? { ok: true, operator: { uid: payload.sub, email: payload.email.toLowerCase(), ...(project === FIREBASE_PROJECT_ID ? {} : { emailVerified: payload.email_verified === true }) } } : fail("bad_signature");
 }

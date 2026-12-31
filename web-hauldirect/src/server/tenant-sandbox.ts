@@ -3,7 +3,7 @@ import { isTenantSandboxProject } from "@/server/tenant-project";
 import type { FieldValue, FsDoc, Tx } from "@/server/store";
 
 type Account = { client_email: string; private_key: string; project_id: string };
-const allowed = new Set(["hdTenantRegistryV1", "hdTenantsV1", "hdTenantMembersV1", "hdTenantTrucksV1", "hdTenantAuditV1", "hdTenantDraftLoadsV1"]);
+const allowed = new Set(["hdTenantRegistryV1", "hdTenantsV1", "hdTenantMembersV1", "hdTenantTrucksV1", "hdTenantAuditV1", "hdTenantDraftLoadsV1", "hdTenantIdentityV1", "hdTenantInvitesV1"]);
 const idPattern = /^[A-Za-z0-9_~-]{1,220}$/;
 export function sandboxEnabled() {
   return process.env.HD_TENANT_FOUNDATION_ENABLED === "true" &&
@@ -72,7 +72,7 @@ function checkedLimit(limit:number) {
 }
 async function query(client:Awaited<ReturnType<typeof api>>, collection:string, limit:number, field?:string,value?:string,transaction?:string) {
   path(collection);
-  if (field !== undefined && !["tenantId","driverScope"].includes(field)) throw Error("Invalid sandbox query field");
+  if (field !== undefined && !(["tenantId","driverScope"].includes(field) || (collection === "hdTenantMembersV1" && field === "uid"))) throw Error("Invalid sandbox query field");
   const res=await client.call(":runQuery",{method:"POST",body:JSON.stringify({
     ...(transaction ? {transaction}:{}), structuredQuery:{from:[{collectionId:collection}],limit:checkedLimit(limit),
     ...(field === undefined?{}:{where:{fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:{stringValue:value}}}})}
