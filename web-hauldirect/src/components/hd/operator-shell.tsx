@@ -50,8 +50,10 @@ export function useOperatorSession(firebase: PublicConfig["firebase"]) {
     setSession({ status: "checking", auth, user });
     try {
       const me = await operatorFetch<{ email: string }>(user, "/api/operator/me");
+      if (auth.currentUser?.uid !== user.uid) return;
       setSession({ status: "operator", auth, user, email: me.email });
     } catch (error) {
+      if (auth.currentUser?.uid !== user.uid) return;
       if (error instanceof ApiError && error.status === 403) {
         setSession({ status: "not-operator", auth, user, message: error.message });
       } else if (error instanceof ApiError && error.status === 401) {
