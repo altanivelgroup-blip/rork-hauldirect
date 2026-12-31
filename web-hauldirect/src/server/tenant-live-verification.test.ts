@@ -9,7 +9,7 @@ import { checkFirebaseIdToken } from "./firebase";
 // Never print tokens, passwords, API keys, or raw third-party responses.
 const project = "hauldirect-tenant-test-a1";
 const branch = "hauldirect-tenant-security-test";
-const isLiveBranch = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === branch
+const isLiveBranch = process.env.HD_TENANT_LIVE_CHECK_RUN === "true" && process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === branch
   && process.env.HD_TENANT_TEST_PROJECT_ID === project && process.env.HD_TENANT_FOUNDATION_ENABLED === "true";
 const positive = (label: string) => console.log("PHASE10B PASS: " + label);
 const assert = (label: string, condition: unknown) => {
