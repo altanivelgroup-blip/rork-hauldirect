@@ -91,7 +91,8 @@ describe("admission and namespaced access", () => {
     await admit("alpha", "alpha-owner");
     expect(records.get(registry)?.fields.allocatedCount).toBe(1);
     expect(records.get(members + "alpha~alpha-owner")?.fields).toMatchObject({ tenantId:"alpha", uid:"alpha-owner", role:"owner", active:true });
-    expect(writes).toHaveLength(4);
+    expect(records.get("hdTenantIdentityV1/alpha-owner")?.fields).toMatchObject({tenantId:"alpha",uid:"alpha-owner",role:"owner"});
+    expect(writes).toHaveLength(5);
     expect(writes.every(k => k.startsWith("hdTenant"))).toBe(true);
     expect(writes.filter(k => k.startsWith(audit))).toHaveLength(1);
   });
@@ -367,5 +368,106 @@ describe("controlled sandbox onboarding HTTP boundary",()=>{
     expect((await invoke("bravo-owner","workspace",undefined,"&tenant=bravo")).status).toBe(200);
     expect((await invoke("admin-uid","admin",{action:"set-limit",limit:1})).status).toBe(409);
     expect((await invoke("admin-uid","admin",{action:"set-limit",limit:2})).status).toBe(200);
+  });
+});
+
+describe("controlled driver membership invitations",()=>{
+  const invites="hdTenantInvitesV1/";
+  function identity(token:string,email:string,verified=true) {
+    mock.check.mockImplementation(async raw=>raw===token ? {ok:true,operator:{uid:token,email,emailVerified:verified}} : {ok:true,operator:{uid:raw,email:raw+"@example.test",emailVerified:true}});
+  }
+  async function call(token:string,t:string,body?:unknown,resource="drivers"){
+    const {handleTenantPilot}=await import("./tenant-pilot-api");
+    return handleTenantPilot(new Request("https://test.invalid/api/tenant/pilot?resource="+resource+(t?"&tenant="+t:""),{
+      method:body===undefined?"GET":"POST",
+      headers:{authorization:"Bearer "+token,...(body!==undefined?{"content-type":"application/json"}:{})},
+      ...(body!==undefined?{body:JSON.stringify(body)}:{})
+    }));
+  }
+  async function invite(t="alpha",who="alpha-owner",email="driver@example.test"){
+    const res=await call(who,t,{action:"invite",email});
+    expect(res.status).toBe(201);
+    return await res.json() as {inviteId:string,secret:string,expiresAt:number};
+  }
+  async function accept(secret:string,t="alpha",who="driver") {
+    return call(who,t,{action:"accept",secret});
+  }
+  it("invites, redeems with a verified email, and shows only the tenant's own driver",async()=>{
+    await two(); identity("driver","driver@example.test");
+    const issued=await invite();
+    expect(issued.secret).toMatch(/^[a-f0-9]{64}$/);
+    expect(issued.secret).not.toBe(issued.inviteId);
+    expect(JSON.stringify([...records])).not.toContain(issued.secret);
+    expect((await accept(issued.secret)).status).toBe(201);
+    expect(records.get(members+"alpha~driver")?.fields).toMatchObject({tenantId:"alpha",uid:"driver",role:"driver",active:true});
+    expect(records.get("hdTenantIdentityV1/driver")?.fields).toMatchObject({tenantId:"alpha",role:"driver"});
+    expect(records.get(invites+"alpha~"+issued.inviteId)?.fields.status).toBe("accepted");
+    expect((await accept(issued.secret)).status).toBe(404);
+    expect(await (await call("alpha-owner","alpha")).json()).toEqual({drivers:[{uid:"driver",email:"driver@example.test",active:true}]});
+    expect(await (await call("bravo-owner","bravo")).json()).toEqual({drivers:[]});
+    expect((await call("driver","alpha")).status).toBe(403);
+    expect(await (await call("driver","",undefined,"membership")).json()).toMatchObject({tenantId:"alpha",role:"driver"});
+    expect(await (await call("bravo-owner","",undefined,"membership")).json()).toMatchObject({tenantId:"bravo",role:"owner"});
+    expect((await call("driver","bravo",undefined,"membership")).status).toBe(422);
+    expect((await call("unknown","",undefined,"membership")).status).toBe(403);
+    expect((await call("bravo-owner","alpha")).status).toBe(403);
+  });
+  it("denies cross-tenant issuance, nonowners, wrong/unverified email, field injection and revocation",async()=>{
+    await two(); identity("driver","driver@example.test",false);
+    seed(members+"alpha~dispatcher",{tenantId:"alpha",uid:"dispatcher",role:"dispatcher",active:true});
+    const before=writes.length;
+    expect((await call("bravo-owner","alpha",{action:"invite",email:"driver@example.test"})).status).toBe(403);
+    expect((await call("driver","alpha",{action:"invite",email:"driver@example.test"})).status).toBe(403);
+    expect((await call("alpha-owner","alpha",{action:"invite",email:"driver@example.test",role:"owner"})).status).toBe(422);
+    expect(writes).toHaveLength(before);
+    const issued=await invite("alpha","dispatcher");
+    expect((await accept(issued.secret)).status).toBe(403);
+    identity("driver","wrong@example.test");
+    expect((await accept(issued.secret)).status).toBe(404);
+    identity("driver","driver@example.test");
+    expect((await accept(issued.secret,"bravo")).status).toBe(404);
+    expect((await call("bravo-owner","alpha",{action:"revoke",inviteId:issued.inviteId})).status).toBe(403);
+    expect((await call("dispatcher","alpha",{action:"revoke",inviteId:issued.inviteId})).status).toBe(200);
+    expect((await accept(issued.secret)).status).toBe(404);
+    expect(records.get(members+"alpha~driver")).toBeUndefined();
+  });
+  it("rejects expired invitations and suspended tenants",async()=>{
+    await two(); identity("driver","driver@example.test");
+    const expired=await invite();
+    records.get(invites+"alpha~"+expired.inviteId)!.fields.expiresAt=Date.now()-1;
+    expect((await accept(expired.secret)).status).toBe(404);
+    const issued=await invite();
+    await setTenantStatus(await admin(),"alpha","suspended");
+    expect((await accept(issued.secret)).status).toBe(404);
+    expect((await call("alpha-owner","alpha",{action:"invite",email:"x@example.test"})).status).toBe(403);
+  });
+  it("binds one UID only once under competing tenant invitations and blocks existing owner admission",async()=>{
+    await two(); identity("driver","driver@example.test");
+    const a=await invite(), b=await invite("bravo","bravo-owner");
+    const outcomes=await Promise.all([accept(a.secret),accept(b.secret,"bravo")]);
+    expect(outcomes.map(r=>r.status).sort()).toEqual([201,409]);
+    expect([...records.keys()].filter(k=>k.endsWith("~driver")&&k.startsWith(members))).toHaveLength(1);
+    await expect(admit("charlie","driver")).rejects.toMatchObject({code:"identity_already_bound"});
+    await expect(admit("delta","alpha-owner")).rejects.toMatchObject({code:"identity_already_bound"});
+  });
+  it("deactivation denies draft access immediately without affecting another company",async()=>{
+    await two(); identity("driver","driver@example.test");
+    const issued=await invite(); expect((await accept(issued.secret)).status).toBe(201);
+    expect((await call("driver","alpha",undefined,"workspace")).status).toBe(200);
+    expect((await call("bravo-owner","bravo",{action:"set-active",uid:"driver",active:false})).status).toBe(404);
+    expect((await call("alpha-owner","alpha",{action:"set-active",uid:"alpha-owner",active:false})).status).toBe(404);
+    expect((await call("alpha-owner","alpha",{action:"set-active",uid:"driver",active:false})).status).toBe(200);
+    expect((await call("driver","alpha",undefined,"workspace")).status).toBe(403);
+    expect((await call("driver","alpha",undefined,"draft-loads")).status).toBe(403);
+    expect((await call("driver","",undefined,"membership")).status).toBe(403);
+    expect((await call("bravo-owner","bravo",undefined,"workspace")).status).toBe(200);
+    expect((await call("alpha-owner","alpha",{action:"set-active",uid:"driver",active:true})).status).toBe(200);
+    expect((await call("driver","alpha",undefined,"workspace")).status).toBe(200);
+  });
+  it("does not access the datastore in production",async()=>{
+    vi.stubEnv("VERCEL_ENV","production");
+    expect((await call("alpha-owner","alpha",{action:"invite",email:"x@example.test"})).status).toBe(404);
+    expect((await accept("a".repeat(64))).status).toBe(404);
+    expect(mock.tx).not.toHaveBeenCalled();
   });
 });

@@ -9,9 +9,10 @@ import { toast } from "sonner";
 import { Badge, GoldButton } from "@/components/hd/brand";
 import { Field, TextInput } from "@/components/hd/fields";
 import { ApiError, operatorFetch } from "@/components/hd/operator-shell";
-import { OperatorWorkspace, OperatorGate } from "@/components/hd/operator-chrome";
+import { OperatorWorkspace, OperatorGate, useOperatorLanguage } from "@/components/hd/operator-chrome";
 import { getPublicConfig } from "@/lib/config.functions";
 import { addDays } from "@/lib/haul";
+import { localizedScheduleStatus } from "@/lib/operator-i18n";
 import { seo } from "@/lib/seo";
 import { formatPickupDate, isoDate } from "@/lib/transport-request";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,9 @@ function SchedulePage() {
   );
 }
 
-function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: import("firebase/auth").Auth }) {
+export function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: import("firebase/auth").Auth }) {
+  const lang = useOperatorLanguage();
+  const es = lang === "es";
   const today = isoDate(new Date());
   const from = today;
   const to = addDays(today, 41);
@@ -73,15 +76,15 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
     const dailyCapacity = Number(capacity || query.data?.dailyCapacity);
     try {
       await operatorFetch(user, "/api/operator/schedule", { method: "POST", body: JSON.stringify({ action: "capacity", dailyCapacity }) });
-      toast.success("Daily capacity saved");
+      toast.success(es ? "Capacidad diaria guardada" : "Daily capacity saved");
       await query.refetch();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't save capacity");
+      toast.error(es ? "No se pudo guardar la capacidad." : error instanceof Error ? error.message : "Couldn't save capacity");
     }
   }
 
   async function toggleBlock(date: string, blocked: boolean) {
-    const reason = blocked ? window.prompt("Why is this day blocked?", "Shop closed") ?? "" : "";
+    const reason = blocked ? window.prompt(es ? "¿Por qué se bloquea este día?" : "Why is this day blocked?", es ? "Taller cerrado" : "Shop closed") ?? "" : "";
     if (blocked && reason === null) return;
     try {
       await operatorFetch(user, "/api/operator/schedule", {
@@ -90,7 +93,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
       });
       await query.refetch();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't update that day");
+      toast.error(es ? "No se pudo actualizar ese día." : error instanceof Error ? error.message : "Couldn't update that day");
     }
   }
 
@@ -98,12 +101,12 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
     <OperatorWorkspace email={email} active="schedule" onSignOut={() => void import("firebase/auth").then(({ signOut }) => signOut(auth))}>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">DISPATCH</p>
-          <h1 className="mt-2 text-[32px] font-bold tracking-tight">Schedule</h1>
+          <p className="text-[12px] font-semibold tracking-[0.28em] text-hd-gold-hi">{es ? "DESPACHO" : "DISPATCH"}</p>
+          <h1 className="mt-2 text-[32px] font-bold tracking-tight">{es ? "Agenda" : "Schedule"}</h1>
         </div>
         <div className="flex items-end gap-2">
           <label className="text-[12px] font-semibold text-[#F4F1EA]/60">
-            Loads per day
+            {es ? "Cargas por día" : "Loads per day"}
             <input
               inputMode="numeric"
               value={capacity || String(query.data?.dailyCapacity ?? "")}
@@ -112,17 +115,17 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
             />
           </label>
           <button type="button" onClick={() => void saveCapacity()} className="h-11 rounded-full border border-hd-gold/40 px-4 text-[14px] font-semibold text-hd-gold-hi">
-            Save
+            {es ? "Guardar" : "Save"}
           </button>
         </div>
       </div>
       <p className="mt-3 max-w-[62ch] text-[14px] text-[#F4F1EA]/55">
-        Confirmed pickups use a slot, even before a driver is assigned. Requests stay requested until you confirm them.
+        {es ? "Las recogidas confirmadas ocupan un cupo, incluso antes de asignar un conductor. Las solicitudes quedan pendientes hasta que las confirmes." : "Confirmed pickups use a slot, even before a driver is assigned. Requests stay requested until you confirm them."}
       </p>
       {query.isPending ? (
         <Loader2 className="mt-10 size-6 animate-spin text-hd-gold" />
       ) : query.isError ? (
-        <p className="mt-8 text-[#E5484D]">{query.error instanceof ApiError ? query.error.message : "Couldn't load the schedule."}</p>
+        <p className="mt-8 text-[#E5484D]">{es ? "No se pudo cargar la agenda." : query.error instanceof ApiError ? query.error.message : "Couldn't load the schedule."}</p>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -137,14 +140,14 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[14px] font-semibold">{formatPickupDate(item.date, "short")}</p>
+                  <p className="text-[14px] font-semibold">{formatPickupDate(item.date, "short", lang)}</p>
                   <Badge tone={item.state === "booked" ? "danger" : item.state === "limited" ? "gold" : "success"}>
-                    {item.state === "booked" ? "Booked" : item.state === "limited" ? "Limited" : "Open"}
+                    {item.state === "booked" ? (es ? "Completo" : "Booked") : item.state === "limited" ? (es ? "Limitado" : "Limited") : (es ? "Disponible" : "Open")}
                   </Badge>
                 </div>
                 <p className="mt-2 text-[13px] text-[#F4F1EA]/60">
-                  {item.confirmedCount} of {query.data.dailyCapacity} confirmed
-                  {item.pendingCount > 0 ? ` · ${item.pendingCount} requested` : ""}
+                  {item.confirmedCount} {es ? "de" : "of"} {query.data.dailyCapacity} {es ? "confirmadas" : "confirmed"}
+                  {item.pendingCount > 0 ? ` · ${item.pendingCount} ${es ? "solicitadas" : "requested"}` : ""}
                 </p>
               </button>
             ))}
@@ -154,20 +157,20 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
               <>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[12px] font-semibold tracking-[0.2em] text-hd-gold-hi">THIS DAY</p>
-                    <h2 className="mt-1 text-[22px] font-bold">{formatPickupDate(day.date)}</h2>
+                    <p className="text-[12px] font-semibold tracking-[0.2em] text-hd-gold-hi">{es ? "ESTE DÍA" : "THIS DAY"}</p>
+                    <h2 className="mt-1 text-[22px] font-bold">{formatPickupDate(day.date, "long", lang)}</h2>
                   </div>
                   <button
                     type="button"
                     onClick={() => void toggleBlock(day.date, !day.blocked)}
                     className="rounded-full border border-hd-gold/40 px-3 py-1.5 text-[12px] font-semibold text-hd-gold-hi"
                   >
-                    {day.blocked ? "Unblock" : "Block day"}
+                    {day.blocked ? (es ? "Desbloquear" : "Unblock") : (es ? "Bloquear día" : "Block day")}
                   </button>
                 </div>
                 {day.reason && <p className="mt-2 text-[13px] text-[#F4F1EA]/55">{day.reason}</p>}
                 <ul className="mt-4 flex flex-col gap-2">
-                  {day.jobs.length === 0 && <li className="text-[14px] text-[#F4F1EA]/50">No confirmed pickups.</li>}
+                  {day.jobs.length === 0 && <li className="text-[14px] text-[#F4F1EA]/50">{es ? "No hay recogidas confirmadas." : "No confirmed pickups."}</li>}
                   {day.jobs.map((job) => (
                     <li key={job.id}>
                       <Link to="/operator/jobs/$id" params={{ id: job.id }} className="block rounded-[14px] bg-[#141A24] p-3">
@@ -177,15 +180,15 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
                           {job.pickupPlace} → {job.deliveryPlace}
                         </p>
                         <p className="mt-1 text-[12px] text-[#F4F1EA]/45">
-                          {job.statusLabel}
-                          {job.driver ? ` · ${job.driver}` : " · Unassigned"}
+                          {es ? localizedScheduleStatus(job.jobStatus) : job.statusLabel}
+                          {job.driver ? ` · ${job.driver}` : (es ? " · Sin asignar" : " · Unassigned")}
                         </p>
                       </Link>
                     </li>
                   ))}
                 </ul>
                 <button type="button" onClick={() => setCreating((open) => !open)} className="mt-4 flex items-center gap-2 text-[14px] font-semibold text-hd-gold-hi">
-                  <Plus className="size-4" /> Assign a job to me
+                  <Plus className="size-4" /> {es ? "Asignarme un trabajo" : "Assign a job to me"}
                 </button>
                 {creating && (
                   <NewJobForm
@@ -208,6 +211,7 @@ function ScheduleDesk({ user, email, auth }: { user: User; email: string; auth: 
 }
 
 function NewJobForm({ user, date, onDone }: { user: User; date: string; onDone: (id: string) => void }) {
+  const es = useOperatorLanguage() === "es";
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     vehicleYear: String(new Date().getFullYear()),
@@ -231,45 +235,45 @@ function NewJobForm({ user, date, onDone }: { user: User; date: string; onDone: 
         method: "POST",
         body: JSON.stringify({ action: "create", ...form, pickupDate: date, equipment: "open" }),
       });
-      toast.success(`${created.reference} assigned to you`);
+      toast.success(es ? `${created.reference} asignado a ti` : `${created.reference} assigned to you`);
       onDone(created.id);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't create that job");
+      toast.error(es ? "No se pudo crear ese trabajo." : error instanceof Error ? error.message : "Couldn't create that job");
       setBusy(false);
     }
   }
   return (
     <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
       <div className="grid grid-cols-3 gap-2">
-        <Field id="vehicleYear" label="Year">
+        <Field id="vehicleYear" label={es ? "Año" : "Year"}>
           <TextInput id="vehicleYear" value={form.vehicleYear} onChange={(e) => set("vehicleYear", e.target.value)} />
         </Field>
-        <Field id="vehicleMake" label="Make">
+        <Field id="vehicleMake" label={es ? "Marca" : "Make"}>
           <TextInput id="vehicleMake" value={form.vehicleMake} onChange={(e) => set("vehicleMake", e.target.value)} />
         </Field>
-        <Field id="vehicleModel" label="Model">
+        <Field id="vehicleModel" label={es ? "Modelo" : "Model"}>
           <TextInput id="vehicleModel" value={form.vehicleModel} onChange={(e) => set("vehicleModel", e.target.value)} />
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Field id="pickupZip" label="Pickup ZIP">
+        <Field id="pickupZip" label={es ? "Código postal de recogida" : "Pickup ZIP"}>
           <TextInput id="pickupZip" inputMode="numeric" maxLength={5} value={form.pickupZip} onChange={(e) => set("pickupZip", e.target.value)} />
         </Field>
-        <Field id="deliveryZip" label="Delivery ZIP">
+        <Field id="deliveryZip" label={es ? "Código postal de entrega" : "Delivery ZIP"}>
           <TextInput id="deliveryZip" inputMode="numeric" maxLength={5} value={form.deliveryZip} onChange={(e) => set("deliveryZip", e.target.value)} />
         </Field>
       </div>
-      <Field id="contactName" label="Contact">
+      <Field id="contactName" label={es ? "Contacto" : "Contact"}>
         <TextInput id="contactName" value={form.contactName} onChange={(e) => set("contactName", e.target.value)} />
       </Field>
-      <Field id="pickupStreet" label="Pickup street">
+      <Field id="pickupStreet" label={es ? "Calle de recogida" : "Pickup street"}>
         <TextInput id="pickupStreet" value={form.pickupStreet} onChange={(e) => set("pickupStreet", e.target.value)} />
       </Field>
-      <Field id="deliveryStreet" label="Delivery street">
+      <Field id="deliveryStreet" label={es ? "Calle de entrega" : "Delivery street"}>
         <TextInput id="deliveryStreet" value={form.deliveryStreet} onChange={(e) => set("deliveryStreet", e.target.value)} />
       </Field>
       <GoldButton type="submit" loading={busy}>
-        Confirm and assign to me
+        {es ? "Confirmar y asignarme" : "Confirm and assign to me"}
       </GoldButton>
     </form>
   );
