@@ -111,11 +111,11 @@ export function formatPhone(value: string): string {
   return value;
 }
 
-export function formatPickupDate(iso: string, style: "short" | "long" = "long"): string {
+export function formatPickupDate(iso: string, style: "short" | "long" = "long", lang: "en" | "es" = "en"): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
   const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(lang === "es" ? "es-US" : "en-US", {
     weekday: style === "long" ? "short" : undefined,
     month: "short",
     day: "numeric",
