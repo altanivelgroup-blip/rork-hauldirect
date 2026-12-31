@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, LayoutDashboard, Loader2, LogOut, Truck, Users } from "lucide-react";
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { WorkspaceNav } from "@/components/hd/fleet/workspace";
 import type { OperatorSection } from "@/components/hd/fleet/workspace";
 import type { Lang } from "@/lib/fleet-i18n";
@@ -13,10 +13,8 @@ import type { OperatorSession } from "@/components/hd/operator-shell";
 import type { PublicConfig } from "@/lib/transport-request";
 import { cn } from "@/lib/utils";
 
-const OperatorLanguage = createContext<Lang>("en");
-export function useOperatorLanguage() { return useContext(OperatorLanguage); }
-
-function OperatorLanguageProvider({ children }: { children: ReactNode }) {
+// Shared preference reader also supports the Requests page, which has its own auth wrapper.
+export function useOperatorLanguage(): Lang {
   const [lang, setLang] = useState<Lang>("en");
   useEffect(() => {
     const sync = () => {
@@ -27,7 +25,7 @@ function OperatorLanguageProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
-  return <OperatorLanguage.Provider value={lang}>{children}</OperatorLanguage.Provider>;
+  return lang;
 }
 
 export function OperatorGate({
@@ -52,7 +50,7 @@ export function OperatorGate({
       </OperatorBackdrop>
     );
   }
-  return <OperatorLanguageProvider><AppearanceProvider key={session.user.uid} user={session.user}>{children(session)}</AppearanceProvider></OperatorLanguageProvider>;
+  return <AppearanceProvider key={session.user.uid} user={session.user}>{children(session)}</AppearanceProvider>;
 }
 
 export function OperatorBar({
