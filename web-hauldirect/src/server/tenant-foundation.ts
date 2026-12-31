@@ -1,9 +1,9 @@
 // Phase 10A: deliberately NOT wired to legacy fleet routes or public signup.
 // The legacy HaulDirect workspace continues to operate unchanged.
-import { checkFirebaseIdToken, serviceAccount } from "@/server/firebase";
-import { type FsDoc, type Tx, withTx, fsList } from "@/server/store";
+import { tenantSandboxAccount, sandboxEnabled, verifyTenantSandboxIdentity, withSandboxTx, listSandboxDocs } from "@/server/tenant-sandbox";
+import type { FsDoc, Tx } from "@/server/store";
 
-type Account = NonNullable<ReturnType<typeof serviceAccount>>;
+type Account = NonNullable<ReturnType<typeof tenantSandboxAccount>>;
 export const TENANT_LIMIT = 25;
 // Default and reviewed ceiling are both 25. The administrator can tune the launch
 // limit below this ceiling; a future expansion above 25 needs another capacity review.
@@ -11,7 +11,7 @@ export const REVIEWED_TENANT_CEILING = 25;
 export const TRUCK_LIMIT = 5;
 const C = {
   registry: "hdTenantRegistryV1", tenants: "hdTenantsV1",
-  members: "hdTenantMembersV1", trucks: "hdTenantTrucksV1", audit: "hdTenantAuditV1",
+  members: "hdTenantMembersV1", trucks: "hdTenantTrucksV1", audit: "hdTenantAuditV1", loads: "hdTenantDraftLoadsV1",
 } as const;
 const REGISTRY = "founding";
 const tenantPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
@@ -56,16 +56,16 @@ function registryCapacity(doc: FsDoc | null): { limit: number; allocated: number
   return { limit, allocated: counter(doc, "allocatedCount", limit) };
 }
 function enabled() {
-  if (process.env.HD_TENANT_FOUNDATION_ENABLED !== "true") reject("tenant_foundation_disabled", 404);
+  if (!sandboxEnabled()) reject("tenant_foundation_disabled", 404);
 }
 async function authenticated(request: Request): Promise<User> {
   enabled();
   const token = /^Bearer\s+([^\s]+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!token) reject("signed_out", 401);
-  const check = await checkFirebaseIdToken(token);
-  if (!check.ok) reject("invalid_session", 401);
-  const account = serviceAccount();
+  const account = tenantSandboxAccount();
   if (!account) reject("tenant_storage_unavailable", 503);
+  const check = await verifyTenantSandboxIdentity(token, account);
+  if (!check.ok) reject("invalid_session", 401);
   return { [userBrand]: true, uid: uid(check.operator.uid), account };
 }
 export async function authorizePlatformAdmin(request: Request): Promise<Admin> {
@@ -112,7 +112,7 @@ async function scoped(tx: Tx, actor: User, t: string, roles: readonly Role[]) {
 export async function admitTenant(actor: Admin, input: { tenantId: unknown; companyName: unknown; ownerUid: unknown }) {
   assertAdmin(actor);
   const t = tenantId(input.tenantId), name = company(input.companyName), owner = uid(input.ownerUid);
-  return withTx(actor.account, async tx => {
+  return withSandboxTx(actor.account, async tx => {
     const registry = await tx.get(C.registry, REGISTRY);
     if (!registry) reject("registry_inconsistent", 503);
     const { limit, allocated } = registryCapacity(registry);
@@ -132,7 +132,7 @@ export async function admitTenant(actor: Admin, input: { tenantId: unknown; comp
 export async function setCarrierLimit(actor: Admin, requested: unknown) {
   assertAdmin(actor);
   if (typeof requested !== "number" || !Number.isSafeInteger(requested) || requested < 1 || requested > REVIEWED_TENANT_CEILING) reject("invalid_carrier_limit", 422);
-  return withTx(actor.account, async tx => {
+  return withSandboxTx(actor.account, async tx => {
     const registry = await tx.get(C.registry, REGISTRY);
     if (!registry) reject("registry_inconsistent", 503);
     const { limit, allocated } = registryCapacity(registry);
@@ -146,7 +146,7 @@ export async function setCarrierLimit(actor: Admin, requested: unknown) {
 }
 export async function readCarrierCapacity(actor: Admin) {
   assertAdmin(actor);
-  return withTx(actor.account, async tx => {
+  return withSandboxTx(actor.account, async tx => {
     const { limit, allocated } = registryCapacity(await tx.get(C.registry, REGISTRY));
     return { carrierLimit: limit, allocatedCount: allocated, reviewedCeiling: REVIEWED_TENANT_CEILING, truckLimit: TRUCK_LIMIT };
   });
@@ -155,7 +155,7 @@ export async function setTenantStatus(actor: Admin, rawId: unknown, status: unkn
   assertAdmin(actor);
   const t = tenantId(rawId);
   if (status !== "active" && status !== "suspended") reject("invalid_status", 422);
-  return withTx(actor.account, async tx => {
+  return withSandboxTx(actor.account, async tx => {
     const doc = verifyTenant(await tx.get(C.tenants, t), t);
     if (doc.fields.status === status) return;
     tx.patch(C.tenants, t, { status }, doc.updateTime);
@@ -165,7 +165,7 @@ export async function setTenantStatus(actor: Admin, rawId: unknown, status: unkn
 export async function listTenantRegistry(actor: Admin) {
   assertAdmin(actor);
   // Registry reads are informational, never used to authorize or reserve capacity.
-  const docs = await fsList(actor.account, C.tenants, REVIEWED_TENANT_CEILING + 1);
+  const docs = await listSandboxDocs(actor.account, C.tenants, REVIEWED_TENANT_CEILING + 1);
   if (docs.length > REVIEWED_TENANT_CEILING) reject("registry_inconsistent", 503);
   return docs.map(doc => {
     verifyTenant(doc, tenantId(doc.id));
@@ -175,7 +175,7 @@ export async function listTenantRegistry(actor: Admin) {
 export async function readTenantWorkspace(actor: User, rawId: unknown) {
   assertUser(actor);
   const t = tenantId(rawId);
-  return withTx(actor.account, async tx => {
+  return withSandboxTx(actor.account, async tx => {
     const { tenant, role } = await scoped(tx, actor, t, ["owner", "dispatcher", "driver"]);
     return { tenantId: t, companyName: company(tenant.fields.companyName), role, truckCount: counter(tenant, "truckCount", TRUCK_LIMIT), truckLimit: TRUCK_LIMIT };
   });
@@ -185,7 +185,7 @@ export async function readTenantWorkspace(actor: User, rawId: unknown) {
 export async function registerTenantTruck(actor: User, rawId: unknown, rawUnit: unknown) {
   assertUser(actor);
   const t = tenantId(rawId), number = unit(rawUnit);
-  return withTx(actor.account, async tx => {
+  return withSandboxTx(actor.account, async tx => {
     const { tenant } = await scoped(tx, actor, t, ["owner"]);
     const count = counter(tenant, "truckCount", TRUCK_LIMIT);
     if (count >= TRUCK_LIMIT) reject("truck_limit_reached", 409);
@@ -194,5 +194,79 @@ export async function registerTenantTruck(actor: User, rawId: unknown, rawUnit: 
     tx.create(C.trucks, truckId(t, number), { tenantId: t, unitNumber: number, active: true });
     audit(tx, actor.uid, t, "truck.registered", number);
     return { tenantId: t, unitNumber: number, truckCount: count + 1 };
+  });
+}
+
+// Step 10B first resource: isolated DRAFT transport records. These deliberately
+// cannot advance the legacy shipment/evidence lifecycle or touch fleetLoads.
+const draftIdPattern = /^[A-Za-z0-9_-]{1,80}$/;
+const loadKey = (t:string,id:string) => t+"~"+id;
+function draftId(value:unknown):string {
+  if(typeof value!=="string" || !draftIdPattern.test(value)) reject("invalid_load_id",422);
+  return value;
+}
+function draftTitle(value:unknown):string {
+  if(typeof value!=="string" || value.trim().length<2 || value.trim().length>100 || /[\u0000-\u001f\u007f]/.test(value)) reject("invalid_load_title",422);
+  return value.trim();
+}
+function draftView(doc:FsDoc|null,t:string,id:string,actor:User,role:Role) {
+  if(!doc) reject("load_not_found",404);
+  const assigned=doc.fields.assignedDriverUid;
+  if(doc.id!==loadKey(t,id) || doc.fields.tenantId!==t || doc.fields.loadId!==id ||
+    doc.fields.status!=="draft" || typeof assigned!=="string" || (assigned!=="" && !uidPattern.test(assigned)) ||
+    doc.fields.driverScope!==(assigned ? memberId(t,assigned):"")) reject("load_not_found",404);
+  if(role==="driver" && assigned!==actor.uid) reject("load_not_found",404);
+  return { id, title:draftTitle(doc.fields.title), status:"draft" as const, assignedDriverUid:assigned, revision:doc.updateTime };
+}
+export async function readTenantDraftLoads(actor:User,rawId:unknown,rawLoadId?:unknown) {
+  assertUser(actor);
+  const t=tenantId(rawId);
+  const id=rawLoadId===undefined?undefined:draftId(rawLoadId);
+  return withSandboxTx(actor.account,async tx=>{
+    const {role}=await scoped(tx,actor,t,["owner","dispatcher","driver"]);
+    if(id!==undefined) return {load:draftView(await tx.get(C.loads,loadKey(t,id)),t,id,actor,role)};
+    // Firestore query is scoped BEFORE returning records. Driver scope combines
+    // tenant+UID; membership and returned records are independently checked.
+    const docs=await tx.queryEqual(C.loads,role==="driver"?"driverScope":"tenantId",role==="driver"?memberId(t,actor.uid):t,101);
+    const loads=docs.map(doc=>draftView(doc,t,draftId(doc.fields.loadId),actor,role));
+    return {loads:loads.slice(0,100),truncated:loads.length>100};
+  });
+}
+export async function createTenantDraftLoad(actor:User,rawId:unknown,title:unknown) {
+  assertUser(actor);
+  const t=tenantId(rawId), name=draftTitle(title), id=crypto.randomUUID();
+  return withSandboxTx(actor.account,async tx=>{
+    await scoped(tx,actor,t,["owner","dispatcher"]);
+    tx.create(C.loads,loadKey(t,id),{tenantId:t,loadId:id,title:name,status:"draft",assignedDriverUid:"",driverScope:"",createdBy:actor.uid,createdAt:new Date().toISOString()});
+    audit(tx,actor.uid,t,"draft_load.created",id);
+    return {id,title:name,status:"draft" as const};
+  });
+}
+export async function updateTenantDraftLoad(actor:User,rawId:unknown,rawLoadId:unknown,revision:unknown,change:{title:unknown}|{driverUid:unknown}) {
+  assertUser(actor);
+  const t=tenantId(rawId), id=draftId(rawLoadId);
+  if(typeof revision!=="string" || revision.length===0 || revision.length>128) reject("invalid_load_revision",422);
+  return withSandboxTx(actor.account,async tx=>{
+    const {role}=await scoped(tx,actor,t,["owner","dispatcher"]);
+    const doc=await tx.get(C.loads,loadKey(t,id));
+    const existing=draftView(doc,t,id,actor,role);
+    if(existing.revision!==revision) reject("stale_load_revision",409);
+    if(!doc) reject("load_not_found",404);
+    if("title" in change) {
+      const title=draftTitle(change.title);
+      tx.patch(C.loads,doc.id,{title},doc.updateTime);
+      audit(tx,actor.uid,t,"draft_load.renamed",id);
+    } else {
+      // Owner/dispatcher can assign only an active DRIVER membership in this tenant.
+      const driver=change.driverUid===""?"":uid(change.driverUid);
+      if(driver) {
+        const membership=await tx.get(C.members,memberId(t,driver));
+        if(!membership || membership.id!==memberId(t,driver) || membership.fields.tenantId!==t ||
+          membership.fields.uid!==driver || membership.fields.role!=="driver" || membership.fields.active!==true) reject("driver_not_in_tenant",422);
+      }
+      tx.patch(C.loads,doc.id,{assignedDriverUid:driver,driverScope:driver?memberId(t,driver):""},doc.updateTime);
+      audit(tx,actor.uid,t,"draft_load.assignment_changed",id);
+    }
+    return {id,status:"draft" as const};
   });
 }

@@ -2,8 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { FieldValue, FsDoc, Tx } from "@/server/store";
 
 const mock = vi.hoisted(() => ({ check: vi.fn(), account: vi.fn(), tx: vi.fn(), list: vi.fn() }));
-vi.mock("@/server/firebase", () => ({ checkFirebaseIdToken: mock.check, serviceAccount: mock.account }));
-vi.mock("@/server/store", () => ({ withTx: mock.tx, fsList: mock.list }));
+vi.mock("@/server/tenant-sandbox", () => ({ verifyTenantSandboxIdentity: mock.check, tenantSandboxAccount: mock.account, withSandboxTx: mock.tx, listSandboxDocs: mock.list, sandboxEnabled: () => process.env.HD_TENANT_FOUNDATION_ENABLED === "true" && process.env.VERCEL_ENV !== "production" }));
 import { admitTenant, authorizePlatformAdmin, authorizeTenantUser, listTenantRegistry, readTenantWorkspace, registerTenantTruck, setTenantStatus, setCarrierLimit, readCarrierCapacity, TENANT_LIMIT, TRUCK_LIMIT } from "./tenant-foundation";
 
 const registry = "hdTenantRegistryV1/founding";
@@ -38,7 +37,7 @@ beforeEach(() => {
       const touched: string[] = [];
       const tx: Tx = {
         get: async (c, id) => snapshot.get(c + "/" + id) ?? null,
-        queryEqual: async () => { throw Error("unexpected query"); },
+        queryEqual: async (c,field,value,limit=100) => [...snapshot.entries()].filter(([k,v]) => k.startsWith(c+"/") && v.fields[field]===value).map(([,v])=>v).slice(0,limit),
         patch: (c, id, fields, revision) => {
           const path = c + "/" + id, old = snapshot.get(path);
           if (!old || old.updateTime !== revision) throw Error("revision");
@@ -220,5 +219,101 @@ describe("truck cap", () => {
     expect(records.get(tenants+"alpha")?.fields.truckCount).toBe(5);
     records.get(tenants+"alpha")!.fields.truckCount=null;
     await expect(registerTenantTruck(a,"alpha","T-6")).rejects.toMatchObject({code:"registry_inconsistent"});
+  });
+});
+
+describe("tenant draft API boundary",()=>{
+  async function call(token:string|undefined,tenant:string,method="GET",params="",body?:unknown){
+    const {handleTenantPilot}=await import("./tenant-pilot-api");
+    return handleTenantPilot(new Request("https://test.invalid/api/tenant/pilot?tenant="+encodeURIComponent(tenant)+"&resource=draft-loads"+params,{
+      method,headers:{...(token?{authorization:"Bearer "+token}:{}),...(body!==undefined?{"content-type":"application/json"}:{})},
+      ...(body!==undefined?{body:JSON.stringify(body)}:{})
+    }));
+  }
+  async function create(t:string,owner:string,title:string) {
+    const r=await call(owner,t,"POST","",{action:"create",title});
+    expect(r.status).toBe(201);
+    return (await r.json()).id as string;
+  }
+  async function get(t:string,who:string,id:string) {
+    const r=await call(who,t,"GET","&id="+id);expect(r.status).toBe(200);return (await r.json()).load;
+  }
+  it("disabled, production, missing credentials, or signed-out requests cannot reach datastore",async()=>{
+    vi.stubEnv("HD_TENANT_FOUNDATION_ENABLED","false");
+    expect((await call("alpha-owner","alpha")).status).toBe(404);
+    vi.stubEnv("HD_TENANT_FOUNDATION_ENABLED","true");
+    vi.stubEnv("VERCEL_ENV","production");
+    expect((await call("alpha-owner","alpha")).status).toBe(404);
+    vi.stubEnv("VERCEL_ENV","preview");
+    expect((await call(undefined,"alpha")).status).toBe(401);
+    mock.account.mockReturnValue(null);
+    expect((await call("alpha-owner","alpha")).status).toBe(503);
+    expect(mock.tx).not.toHaveBeenCalled();
+  });
+  it("owners receive own draft lists only; exact IDs and tenant spoofing do not grant access",async()=>{
+    await two();
+    const a=await create("alpha","alpha-owner","Alpha draft");
+    const b=await create("bravo","bravo-owner","Bravo draft");
+    const r=await call("alpha-owner","alpha");
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(await r.json()).toMatchObject({loads:[{id:a,title:"Alpha draft"}],truncated:false});
+    expect((await call("alpha-owner","bravo")).status).toBe(403);
+    expect((await call("bravo-owner","alpha")).status).toBe(403);
+    expect((await call("alpha-owner","alpha","GET","&id="+b)).status).toBe(404);
+    expect((await call("bravo-owner","bravo","GET","&id="+a)).status).toBe(404);
+    expect((await call("alpha-owner","alpha","GET","&id=bravo~"+b)).status).toBe(422);
+  });
+  it("rejects cross-tenant mutation, overposting and duplicate query context",async()=>{
+    await two(); const b=await create("bravo","bravo-owner","Original");
+    const draft=await get("bravo","bravo-owner",b), before=writes.length;
+    expect((await call("alpha-owner","bravo","POST","",{action:"rename",id:b,revision:draft.revision,title:"Hijacked"})).status).toBe(403);
+    expect((await call("alpha-owner","alpha","POST","",{action:"rename",id:b,revision:draft.revision,title:"Hijacked"})).status).toBe(404);
+    expect((await call("alpha-owner","alpha","POST","",{action:"create",title:"Fake",tenantId:"bravo",status:"delivered"})).status).toBe(422);
+    expect((await call("alpha-owner","alpha","GET","&tenant=bravo")).status).toBe(422);
+    expect((await get("bravo","bravo-owner",b)).title).toBe("Original");
+    expect(writes).toHaveLength(before);
+  });
+  it("driver only sees assigned draft; dispatcher assignment checks tenant, active role and revision",async()=>{
+    await two();
+    seed(members+"alpha~driver-a",{tenantId:"alpha",uid:"driver-a",role:"driver",active:true});
+    seed(members+"alpha~driver-a2",{tenantId:"alpha",uid:"driver-a2",role:"driver",active:true});
+    seed(members+"alpha~dispatcher-a",{tenantId:"alpha",uid:"dispatcher-a",role:"dispatcher",active:true});
+    seed(members+"bravo~driver-b",{tenantId:"bravo",uid:"driver-b",role:"driver",active:true});
+    const a=await create("alpha","dispatcher-a","Draft A");
+    await create("alpha","alpha-owner","Unassigned");
+    const revision=(await get("alpha","alpha-owner",a)).revision;
+    expect((await call("driver-a","alpha","GET","&id="+a)).status).toBe(404);
+    expect((await call("driver-a","alpha","POST","",{action:"create",title:"No"})).status).toBe(403);
+    expect((await call("dispatcher-a","alpha","POST","",{action:"assign",id:a,revision,driverUid:"driver-b"})).status).toBe(422);
+    expect((await call("dispatcher-a","alpha","POST","",{action:"assign",id:a,revision,driverUid:"alpha-owner"})).status).toBe(422);
+    expect((await call("dispatcher-a","alpha","POST","",{action:"assign",id:a,revision,driverUid:"driver-a"})).status).toBe(200);
+    expect((await (await call("driver-a","alpha")).json()).loads).toMatchObject([{id:a,assignedDriverUid:"driver-a"}]);
+    expect((await (await call("driver-a2","alpha")).json()).loads).toEqual([]);
+    expect((await call("driver-a2","alpha","GET","&id="+a)).status).toBe(404);
+    expect((await call("driver-b","alpha","GET","&id="+a)).status).toBe(403);
+    expect((await call("driver-a","alpha","POST","",{action:"rename",id:a,revision,title:"No"})).status).toBe(403);
+    expect((await call("alpha-owner","alpha","POST","",{action:"rename",id:a,revision,title:"Old revision"})).status).toBe(409);
+    const current=(await get("alpha","alpha-owner",a)).revision;
+    expect((await call("alpha-owner","alpha","POST","",{action:"assign",id:a,revision:current,driverUid:"driver-a2"})).status).toBe(200);
+    expect((await call("driver-a","alpha","GET","&id="+a)).status).toBe(404);
+    expect((await call("driver-a2","alpha","GET","&id="+a)).status).toBe(200);
+  });
+  it("suspension immediately blocks reads and writes",async()=>{
+    await two(); const a=await create("alpha","alpha-owner","Draft A");
+    await setTenantStatus(await admin(),"alpha","suspended");
+    expect((await call("alpha-owner","alpha","GET","&id="+a)).status).toBe(403);
+    expect((await call("alpha-owner","alpha","POST","",{action:"create",title:"Still no"})).status).toBe(403);
+    expect((await call("bravo-owner","bravo")).status).toBe(200);
+  });
+  it("corrupt cross-tenant query results fail closed without leaking content",async()=>{
+    await two();
+    seed("hdTenantDraftLoadsV1/bravo~corrupt",{tenantId:"alpha",loadId:"corrupt",status:"draft",title:"SECRET",assignedDriverUid:"",driverScope:""});
+    const r=await call("alpha-owner","alpha");
+    expect(r.status).toBe(404);expect(await r.text()).not.toContain("SECRET");
+  });
+  it("rejects oversized body and array payloads",async()=>{
+    await admit("alpha","alpha-owner");
+    expect((await call("alpha-owner","alpha","POST","",{action:"create",title:"x".repeat(9000)})).status).toBe(413);
+    expect((await call("alpha-owner","alpha","POST","",["create"])).status).toBe(400);
   });
 });
