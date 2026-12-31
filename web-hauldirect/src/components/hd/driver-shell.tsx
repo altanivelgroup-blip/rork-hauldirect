@@ -30,8 +30,10 @@ export function useDriverSession(firebase: PublicConfig["firebase"]) {
     setSession({ status: "checking", auth, user });
     try {
       const me = await operatorFetch<{ driver: DriverProfile }>(user, "/api/driver/me");
+      if (auth.currentUser?.uid !== user.uid) return;
       setSession({ status: "driver", auth, user, driver: me.driver });
     } catch (error) {
+      if (auth.currentUser?.uid !== user.uid) return;
       if (error instanceof ApiError && error.status === 403) {
         setSession({ status: "not-driver", auth, user, message: error.message });
       } else if (error instanceof ApiError && error.status === 401) {

@@ -199,6 +199,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
       <header className="flex flex-wrap items-center justify-between gap-3">
         {!owner && <Link to="/" aria-label={w("HaulDirect home", "Inicio de HaulDirect")}><Wordmark size="sm" /></Link>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {data && <span className="max-w-full break-all rounded-lg border border-hd-gold/35 px-3 py-1.5 text-xs text-hd-gold-hi" data-testid="authenticated-workspace-role">{owner ? w("OPERATOR", "OPERADOR") : w("DRIVER", "CONDUCTOR")} · {user.email || data.me.name}</span>}
           {owner && <button type="button" onClick={startNew} className={cn(small, "bg-gold text-[#0A0C10] sm:hidden")}><Plus className="size-4" />{w("Create Load", "Crear carga")}</button>}
           {data && !owner && <Link to="/driver" className={small}>{t("driverHome")}</Link>}
           <button type="button" className={small} onClick={() => setCardOpen(true)} disabled={!data}>
@@ -240,7 +241,7 @@ export function FleetDashboard({ user, lang, onLang, onSignOut, initialView, ini
           {owner && view === "invoices" && <OwnerInvoices data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "directory" && owner && <WorkspaceDirectory data={data} lang={lang} onInvoice={setInvoiceLoadId} />}
           {view === "tracking" && <TrackingCenter user={user} lang={lang} initialKey={trackingFocus} onMessages={key => { setMessageFocus(key); setView("messages"); }} />}
-          {view === "messages" && <><MessageCenter user={user} lang={lang} initialKey={messageFocus}/>{owner && <details className="mt-5 rounded-xl border border-hd-gold/25 p-4"><summary className="cursor-pointer font-semibold">{w("Customer transport requests","Solicitudes de clientes")} ({data.leads.length})</summary><WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages></details>}</>}
+          {view === "messages" && <><MessageCenter user={user} lang={lang} initialKey={messageFocus} expectedRole={data.me.role}/>{owner && <details className="mt-5 rounded-xl border border-hd-gold/25 p-4"><summary className="cursor-pointer font-semibold">{w("Customer transport requests","Solicitudes de clientes")} ({data.leads.length})</summary><WorkspaceMessages data={data} lang={lang}>{leads}</WorkspaceMessages></details>}</>}
           {view === "profile" && <WorkspaceProfile data={data} lang={lang} email={user.email || ""} onCard={() => setCardOpen(true)} onAddUnit={owner ? kind => {setError("");setEditingUnit(undefined);setForm(kind);} : undefined} onEditUnit={owner ? unit => {setError("");setEditingUnit(unit);setForm(unit.kind);} : undefined} />}
           {view === "maintenance" && owner && <MaintenanceWorkspace user={user} lang={lang} />}
           {view === "dispatch" && <>

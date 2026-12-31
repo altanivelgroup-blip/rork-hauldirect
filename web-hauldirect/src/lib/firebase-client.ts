@@ -7,13 +7,17 @@ import type { PublicConfig } from "@/lib/transport-request";
 // browser: the dashboard reads requests through the server with the signed-in operator's ID token.
 
 let authPromise: Promise<Auth> | null = null;
+const BROWSER_APP_NAME = "hauldirect-tab-session";
 
 export function getOperatorAuth(firebase: NonNullable<PublicConfig["firebase"]>): Promise<Auth> {
   authPromise ??= (async () => {
-    const [{ initializeApp, getApps }, { getAuth }] = await Promise.all([import("firebase/app"), import("firebase/auth")]);
-    const app: FirebaseApp = getApps()[0] ?? initializeApp(firebase);
-    return getAuth(app);
-  })();
+    const [{ initializeApp, getApps }, { initializeAuth, browserSessionPersistence, inMemoryPersistence }] = await Promise.all([import("firebase/app"), import("firebase/auth")]);
+    // A new named app deliberately does not restore the old cross-tab localStorage identity.
+    // Session persistence survives refresh in this tab without replacing another tab's account.
+    const prior = getApps().find(app => app.name === BROWSER_APP_NAME);
+    const app: FirebaseApp = prior ?? initializeApp(firebase, BROWSER_APP_NAME);
+    return initializeAuth(app, { persistence: [browserSessionPersistence, inMemoryPersistence] });
+  })().catch(error => { authPromise = null; throw error; });
   return authPromise;
 }
 

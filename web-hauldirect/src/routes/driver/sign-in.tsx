@@ -108,6 +108,7 @@ function DriverSignInPage() {
             <div>
               <p className="text-[12px] font-semibold tracking-[0.24em]" style={{ color: palette.light }}>{session.wallet.role === "owner" ? "CARRIER OWNER" : "DRIVER"}</p>
               <h1 className="mt-2 text-[28px] font-bold">Welcome{session.wallet.name ? `, ${session.wallet.name.split(" ")[0]}` : " back"}</h1>
+              <p className="mt-1 break-all text-sm text-[#C7CCD3]">Signed in as {session.user.email}</p>
               <Link to={session.wallet.role === "owner" ? "/dashboard" : "/driver"} className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold text-[#0A0C10]" style={{ background: cardGradient(accent) }}>
                 <Truck className="size-5" /> {session.wallet.role === "owner" ? "Open fleet dashboard" : "My loads"}
               </Link>

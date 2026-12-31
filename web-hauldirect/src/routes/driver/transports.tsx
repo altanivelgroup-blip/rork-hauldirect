@@ -5,7 +5,8 @@ import { useState } from "react";
 import { DriverTracking } from "@/components/hd/tracking/center";
 import { MessageCenter } from "@/components/hd/tracking/messages";
 
-import { LoadRow, useDriverBoard } from "@/components/hd/driver-board";
+import { DriverAssignmentRow, useDriverAssignments } from "@/components/hd/driver-board";
+import { visibleDriverAssignments } from "@/lib/driver-assignments";
 import { DriverFrame, DriverGate, DriverMark } from "@/components/hd/driver-shell";
 import { getPublicConfig } from "@/lib/config.functions";
 import { seo } from "@/lib/seo";
@@ -21,17 +22,18 @@ export const Route = createFileRoute("/driver/transports")({
 
 function TransportsPage() {
   const config = Route.useLoaderData();
-  return <DriverGate firebase={config.firebase}>{(session) => <Transports user={session.user} />}</DriverGate>;
+  return <DriverGate firebase={config.firebase}>{(session) => <Transports user={session.user} driverId={session.driver.id} />}</DriverGate>;
 }
 
-function Transports({ user }: { user: User }) {
-  const board = useDriverBoard(user);
+function Transports({ user, driverId }: { user: User; driverId: string }) {
+  const board = useDriverAssignments(user, driverId);
   const [filter, setFilter] = useState<"active" | "done" | "tracking" | "messages">("active");
-  const rows = (board.data?.assigned ?? []).filter((job) => (filter === "done" ? job.jobStatus === "delivered" : job.jobStatus !== "delivered"));
+  const rows = visibleDriverAssignments(board.rows, filter === "done");
   return (
     <DriverFrame active="transports">
       <DriverMark />
       <h1 className="mt-6 text-[30px] font-bold">My transports</h1>
+      <p className="mt-1 break-all text-xs font-semibold text-hd-gold-hi">DRIVER · {user.email}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         {(["active", "done", "tracking", "messages"] as const).map((id) => (
           <button key={id} type="button" onClick={() => setFilter(id)} className={cn("rounded-full px-4 py-2 text-[13px] font-semibold", filter === id ? "bg-gold text-[#0A0C10]" : "border border-hd-gold/30")}>
@@ -40,15 +42,16 @@ function Transports({ user }: { user: User }) {
         ))}
       </div>
       <div className={filter === "tracking" ? "" : "hidden"}><DriverTracking user={user}/></div>
-      {filter === "tracking" ? null : filter === "messages" ? <MessageCenter user={user}/> : board.isPending ? (
+      {(filter==="active"||filter==="done")&&board.isError&&<p role="alert" className="mt-3 text-sm text-red-300">Some assignments could not be loaded. <button type="button" className="underline" onClick={board.retry}>Retry</button></p>}
+      {filter === "tracking" ? null : filter === "messages" ? <MessageCenter user={user} expectedRole="driver"/> : board.isPending && rows.length===0 ? (
         <Loader2 className="mt-8 size-5 animate-spin text-hd-gold" />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && board.isError ? null : rows.length === 0 ? (
         <p className="mt-6 text-[14px] text-[#F4F1EA]/55">{filter === "done" ? "No delivered transports yet." : "No assigned transports."}</p>
       ) : (
         <ul className="mt-4 flex flex-col gap-2">
-          {rows.map((job) => (
-            <li key={job.id}>
-              <LoadRow job={job} linked extra={job.statusLabel} />
+          {rows.map((row) => (
+            <li key={row.key}>
+              <DriverAssignmentRow row={row} />
             </li>
           ))}
         </ul>
