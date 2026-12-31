@@ -99,7 +99,7 @@ export async function maintenanceSnapshot(account: Account): Promise<Maintenance
     throw new DispatchError("This fleet exceeds the maintenance dashboard's current capacity.", "capacity", 409);
   }
   const readingsById = new Map(readings.map(doc => [doc.id, doc]));
-  const units: MaintenanceUnit[] = equipment.map(doc => {
+  const units: MaintenanceUnit[] = equipment.map((doc): MaintenanceUnit => {
     const reading = readingsById.get(doc.id) ?? null;
     return {
       id: doc.id, kind: str(doc, "kind") === "trailer" ? "trailer" : "truck",

@@ -1,5 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+// Static markup test: routing is outside the scope of these role/label checks.
+vi.mock("@tanstack/react-router", async (original) => ({ ...(await original<typeof import("@tanstack/react-router")>()), Link: ({to,children}:{to:string;children:ReactNode}) => <a href={to}>{children}</a> }));
 import { WorkspaceNav } from "./workspace";
 import { LoadForm, translator, UnitForm } from "./forms";
 import { ShipmentTypePicker } from "./shipment-workspace";
@@ -24,10 +27,11 @@ function form(count: number, lang: Lang = "en", kind: ShipmentKind = "auto", com
 describe("shipment creation entry and equipment setup", () => {
   it("shows an explicit bilingual creation action for operators, not driver-only accounts", () => {
     const nav = (owner: boolean, lang: Lang) => renderToStaticMarkup(<WorkspaceNav view="dispatch" owner={owner} lang={lang} onView={noop} onNew={noop} requests={0} />);
-    expect(nav(true, "en")).toContain("Create Shipment / Load");
-    expect(nav(true, "es")).toContain("Crear envío / carga");
-    expect(nav(false, "en")).not.toContain("Create Shipment / Load");
-    expect(nav(false, "es")).not.toContain("Crear envío / carga");
+    expect(nav(true, "en")).toContain("Create Shipment");
+    expect(nav(true, "en")).toContain('href="/operator/schedule"');
+    expect(nav(true, "es")).toContain("Crear envío");
+    expect(nav(false, "en")).not.toContain("Create Shipment");
+    expect(nav(false, "es")).not.toContain("Crear envío");
   });
   it("renders actual shipment fields even before equipment is registered", () => {
     const html = form(0);

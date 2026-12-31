@@ -28,7 +28,7 @@ export function loadAssignment(values: ShipmentValues, trucks: FleetUnit[], snap
   const truckId = single ? trucks[0]?.id ?? "" : values.truckId ?? "";
   const truck = trucks.find(u => u.id === truckId);
   const driverId = single ? truck?.driverId || OWNER_DRIVER : values.driverId ?? "";
-  return { truckId, driverId, truckOK: Boolean(truck && truck.status !== "maintenance"), driverOK: driverId === OWNER_DRIVER || snapshot.drivers.some(d => d.id === driverId) };
+  return { truckId, driverId, truckOK: Boolean(truck && truck.status !== "maintenance"), driverOK: driverId === OWNER_DRIVER || snapshot.drivers.some(d => d.id === driverId && d.active !== false) };
 }
 
 export function shipmentNumbers(v: ShipmentValues) {

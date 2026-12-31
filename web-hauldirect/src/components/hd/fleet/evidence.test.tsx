@@ -25,12 +25,14 @@ describe("pickup and delivery evidence controls", () => {
     const html = panel(makeLoad("en_route"), "pickup");
     expect(html).toContain('capture="environment"');
     expect(html).toContain('multiple=""');
-    expect(html).toContain("Pickup shipper / dealer signature");
-    expect(html).toContain("Save at least one photo above");
+    expect(html).toContain("Confirm evidence complete");
     expect(html).not.toContain("<canvas");
   });
-  it("makes the pickup signature pad usable once a photo exists", () => {
-    const html = panel(makeLoad("en_route",{...emptySignoff(),photos:[photo]}),"pickup");
+  it("requires explicit confirmation before displaying the pickup signature pad", () => {
+    const pending = panel(makeLoad("en_route",{...emptySignoff(),photos:[photo]}),"pickup");
+    expect(pending).toContain("Confirm evidence complete");
+    expect(pending).not.toContain("<canvas");
+    const html = panel(makeLoad("en_route",{...emptySignoff(),photos:[photo],photoConfirmedAt:"2026-12-28T12:02:00Z",photoConfirmedBy:"test@example.invalid"}),"pickup");
     expect(html).toContain("Pickup shipper / dealer name");
     expect(html).toContain("<canvas");
     expect(html).toContain("Save signature");
@@ -43,10 +45,11 @@ describe("pickup and delivery evidence controls", () => {
     expect(html).not.toContain("<canvas");
   });
   it("offers Spanish delivery photos and the receiver signature after transit", () => {
-    const html = panel(makeLoad("in_transit",complete,{...emptySignoff(),photos:[photo]}),"delivery","es");
+    const html = panel(makeLoad("in_transit",complete,{...emptySignoff(),photos:[photo],photoConfirmedAt:"2026-12-28T12:02:00Z",photoConfirmedBy:"test@example.invalid"}),"delivery","es");
     expect(html).toContain("Firma de quien recibe");
     expect(html).toContain("Nombre de quien recibe");
-    expect(html).toContain("Tomar foto");
+    expect(html).toContain("Evidencia fotográfica confirmada");
+    expect(html).not.toContain('type="file"');
     expect(html).toContain("Guardar firma");
     expect(html).not.toContain("embarcador / concesionario");
   });

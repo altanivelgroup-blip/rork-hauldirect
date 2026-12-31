@@ -16,22 +16,23 @@ export function MessageCenter({user,lang="en",initialKey}:{user:User;lang?:Lang;
   const nonce=useRef<{body:string;id:string;key:string}|null>(null),marked=useRef("");
   const rows=listing.data?.conversations??[],visible=rows.filter(row=>[row.reference,row.vehicle,row.driver,row.lastMessage].join(" ").toLowerCase().includes(search.toLowerCase()));
   const focus=visible.find(r=>r.key===selected)??visible[0];
-  const threadKey=["shipment-thread",user.uid,focus?.key??""];
-  const thread=useQuery({queryKey:threadKey,queryFn:()=>operatorFetch<MessageThread>(user,url+"?"+new URLSearchParams({source:focus!.source,id:focus!.id})),enabled:!!focus,refetchInterval:5000,retry:1});
+  const threadKey=["shipment-thread",user.uid,focus?.key??"",focus?.driverId??""];
+  const thread=useQuery({queryKey:threadKey,queryFn:()=>operatorFetch<MessageThread>(user,url+"?"+new URLSearchParams({source:focus!.source,id:focus!.id,expectedDriverId:focus!.driverId})),enabled:!!focus,refetchInterval:5000,retry:1});
   const role=listing.data?.role, last=thread.data?.messages.at(-1)?.at??"";
-  const target=(r:Conversation)=>({source:r.source,id:r.id});
+  const target=(r:Conversation)=>({source:r.source,id:r.id,expectedDriverId:r.driverId});
+  const scope=focus?focus.key+":"+focus.driverId:"";
   useEffect(()=>{if(initialKey)setSelected(initialKey)},[initialKey]);
-  useEffect(()=>{setDraft("");setError("");nonce.current=null;},[focus?.key]);
+  useEffect(()=>{setDraft("");setError("");nonce.current=null;},[scope]);
   useEffect(()=>{
     if(!focus||!last||!thread.data?.conversation.unread)return;
-    const mark=focus.key+last;if(marked.current===mark)return;marked.current=mark;
+    const mark=scope+last;if(marked.current===mark)return;marked.current=mark;
     void operatorFetch(user,url,{method:"POST",body:JSON.stringify({...target(focus),action:"read",seenAt:last})}).then(()=>client.invalidateQueries({queryKey:key})).catch(()=>{marked.current=""});
-  },[focus?.key,last,thread.data?.conversation.unread]);
+  },[scope,last,thread.data?.conversation.unread]);
   async function send(){
-    if(!focus||focus.closed||!draft.trim()||busy)return;
+    if(!focus||focus.closed||!draft.trim()||busy||thread.isError||thread.data?.conversation.driverId!==focus.driverId)return;
     const body=draft.trim(),row=focus;setBusy(true);setError("");
-    if(!nonce.current||nonce.current.body!==body||nonce.current.key!==row.key)nonce.current={body,id:crypto.randomUUID(),key:row.key};
-    try{await operatorFetch(user,url,{method:"POST",body:JSON.stringify({...target(row),action:"send",body,nonce:nonce.current.id})});setDraft("");nonce.current=null;await Promise.all([client.invalidateQueries({queryKey:key}),client.invalidateQueries({queryKey:["shipment-thread",user.uid,row.key]})]);}
+    if(!nonce.current||nonce.current.body!==body||nonce.current.key!==scope)nonce.current={body,id:crypto.randomUUID(),key:scope};
+    try{await operatorFetch(user,url,{method:"POST",body:JSON.stringify({...target(row),action:"send",body,nonce:nonce.current.id})});setDraft("");nonce.current=null;await Promise.all([client.invalidateQueries({queryKey:key}),client.invalidateQueries({queryKey:["shipment-thread",user.uid,row.key,row.driverId]})]);}
     catch(e){setError(e instanceof Error?e.message:t("Couldn't send message.","No se pudo enviar."));}
     finally{setBusy(false);}
   }
@@ -46,12 +47,12 @@ export function MessageCenter({user,lang="en",initialKey}:{user:User;lang?:Lang;
         {!visible.length&&<p className="mt-3 text-sm text-[#C7CCD3]">{listing.isPending?t("Loading…","Cargando…"):t("Assign a transport to a driver to start a conversation.","Asigne un transporte a un conductor para conversar.")}</p>}
       </aside>
       <div className={card+" min-w-0"}>
-        {focus?<><header className="border-b border-white/10 pb-3"><h2 className="font-bold">{focus.vehicle||focus.reference}</h2><p className="text-xs text-hd-gold-hi">{focus.reference} · {focus.status.replaceAll("_"," ")}</p></header>
+        {focus?<><header className="border-b border-white/10 pb-3"><h2 className="font-bold">{focus.vehicle||focus.reference}</h2><p className="text-xs text-hd-gold-hi">{focus.reference} · {focus.driver} · {focus.status.replaceAll("_"," ")}</p></header>
           {thread.isError&&<p role="alert" className="p-2 text-sm text-red-300">{thread.error.message}</p>}
           <div className="flex h-[340px] flex-col gap-2 overflow-auto py-3" aria-live="polite">{thread.data?.messages.map(message=><div key={message.id} className={"max-w-[85%] rounded-xl px-3 py-2 "+(message.sender===role?"self-end bg-hd-gold/20":"self-start bg-white/10")}><p className="text-xs text-hd-gold-hi">{message.author}</p><p className="whitespace-pre-wrap break-words text-sm">{message.body}</p><p className="mt-1 text-[10px] text-[#C7CCD3]">{new Date(message.at).toLocaleString()}{message.sender===role?(message.read?" · "+t("Read","Leído"):" · "+t("Sent","Enviado")):""}</p></div>)}
             {thread.data&&!thread.data.messages.length&&<p className="my-auto text-center text-sm text-[#C7CCD3]">{t("Start the conversation.","Inicie la conversación.")}</p>}
           </div>{thread.data?.limited&&<p className="text-xs text-amber-300">{t("History limited to 1,000 messages.","Historial limitado a 1.000 mensajes.")}</p>}
-          {focus.closed?<p className="text-sm text-[#C7CCD3]">{t("Delivered · read-only conversation","Entregado · conversación de solo lectura")}</p>:<form onSubmit={e=>{e.preventDefault();void send()}} className="flex items-end gap-2 border-t border-white/10 pt-3"><textarea value={draft} disabled={busy} onChange={e=>setDraft(e.target.value)} rows={2} maxLength={2000} className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#1B222E] p-2 text-sm" placeholder={t("Write a message…","Escriba un mensaje…")}/><button type="submit" disabled={!draft.trim()||busy||thread.isError} className="bg-gold flex min-h-11 items-center gap-1 rounded-full px-4 text-sm font-bold text-[#0A0C10] disabled:opacity-40"><Send className="size-4"/>{t("Send","Enviar")}</button></form>}
+          {focus.closed?<p className="text-sm text-[#C7CCD3]">{t("Delivered · read-only conversation","Entregado · conversación de solo lectura")}</p>:<form onSubmit={e=>{e.preventDefault();void send()}} className="flex items-end gap-2 border-t border-white/10 pt-3"><textarea value={draft} disabled={busy} onChange={e=>setDraft(e.target.value)} rows={2} maxLength={2000} className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#1B222E] p-2 text-sm" placeholder={t("Write a message…","Escriba un mensaje…")}/><button type="submit" disabled={!draft.trim()||busy||thread.isError||thread.data?.conversation.driverId!==focus.driverId} className="bg-gold flex min-h-11 items-center gap-1 rounded-full px-4 text-sm font-bold text-[#0A0C10] disabled:opacity-40"><Send className="size-4"/>{t("Send","Enviar")}</button></form>}
           {error&&<p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}</>:<div className="grid min-h-[250px] place-items-center text-center text-sm text-[#C7CCD3]">{t("Select a transport conversation.","Seleccione una conversación.")}</div>}
       </div>
     </div>

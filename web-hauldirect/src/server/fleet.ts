@@ -1,10 +1,12 @@
+import { EQUIPMENT_DETAIL_FIELDS, equipmentDetails } from "@/lib/equipment-profile";
 import { DATE_PATTERN, TIME_PATTERN } from "@/lib/haul";
 import { FREIGHT_CATEGORIES, FREIGHT_NUMBERS, kindOf, VIN_PATTERN } from "@/lib/shipment-creation";
 import type { DriverProfile } from "@/lib/haul";
 import { EQUIPMENT, LOAD_STATUSES, OWNER_DRIVER, ratePerMileCents } from "@/lib/fleet";
 import type { FleetLoad, FleetSnapshot, FleetUnit, LoadStatus, Phase, Signoff } from "@/lib/fleet";
 import { INVOICES, LEADS, autoSend, contactFields, deleteTestBilling, ensureInvoice, markPaid, readProfile, saveProfile, sendInvoice, sending, setLeadStatus, toInvoice, toLead } from "@/server/billing";
-import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, missingEvidenceForAdvance } from "@/lib/evidence";
+import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, missingEvidenceForAdvance, photoEvidenceConfirmed, evidenceConfirmationIssue } from "@/lib/evidence";
+import { fleetDocumentReady } from "@/lib/fleet-documents";
 import { signoffs, toLoad } from "@/server/fleet-load";
 import { DispatchError, driverByEmail, listDrivers } from "@/server/dispatch";
 import { checkFirebaseIdToken, operatorEmails, serviceAccount } from "@/server/firebase";
@@ -44,13 +46,16 @@ export async function authorizeFleet(
 }
 
 function toUnit(doc: FsDoc, loads: FleetLoad[]): FleetUnit {
+  const details = Object.fromEntries(EQUIPMENT_DETAIL_FIELDS.filter(key => str(doc,key)).map(key => [key, str(doc,key)]));
   return {
     id: doc.id,
+    revision: doc.updateTime,
     kind: str(doc, "kind") === "trailer" ? "trailer" : "truck",
     unitNumber: str(doc, "unitNumber"),
     specs: str(doc, "specs"),
     status: str(doc, "status") === "maintenance" ? "maintenance" : "available",
     driverId: str(doc, "driverId"),
+    ...(Object.keys(details).length ? {details} : {}),
     onLoad: loads.some((load) => load.truckId === doc.id && load.status !== "delivered"),
   };
 }
@@ -72,12 +77,14 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
     const loads = all
       .filter((load) => load.driverId === user.driver.id)
       .map((load) => ({ ...load, contact: { name: "", email: "", phone: "", lang: "en" as const, autoSend: false }, invoiceId: "" }));
-    const mine = new Set(loads.map((load) => load.truckId));
+    const mine = new Set(loads.filter(load=>load.status !== "delivered").map((load) => load.truckId));
     return {
+      equipmentVersion: 1,
+      documentsVersion: 1,
       me: { role: "driver", driverId: user.driver.id, name: user.driver.name },
       units: units.filter((unit) => mine.has(unit.id) || unit.driverId === user.driver.id),
       loads,
-      drivers: [{ id: user.driver.id, name: user.driver.name }],
+      drivers: [{ id: user.driver.id, name: user.driver.name, active: true }],
       kpis: null,
       invoices: [],
       leads: [],
@@ -86,7 +93,7 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
     };
   }
 
-  const drivers = (await listDrivers(account)).filter((d) => d.active).map((d) => ({ id: d.id, name: d.name }));
+  const drivers = (await listDrivers(account)).filter((d) => d.active).map((d) => ({ id: d.id, name: d.name, active: true }));
   const since = Date.now() - 30 * 86_400_000;
   const recent = new Set(
     loadDocs.filter((doc) => str(doc, "status") === "delivered" && Date.parse(str(doc, "deliveredAt")) >= since).map((d) => d.id),
@@ -95,6 +102,8 @@ export async function snapshot(account: Account, user: FleetUser, origin: string
   const rated = all.filter((load) => load.status !== "delivered" || recent.has(load.id));
   const miles = rated.reduce((sum, l) => sum + l.loadedMiles + l.deadheadMiles, 0);
   return {
+    equipmentVersion: 1,
+      documentsVersion: 1,
     me: { role: "owner", driverId: OWNER_DRIVER, name: user.email },
     units,
     loads: all,
@@ -243,7 +252,18 @@ async function createLoad(account: Account, body: Record<string, unknown>, email
     createdBy: email,
     createdAt: new Date().toISOString(),
   };
-  await fsCreate(account, LOADS, fields);
+  console.info("HaulDirect shipment validated", {collection: LOADS, kind: kind ?? "legacy"});
+  try {
+    await fsCreate(account, LOADS, fields);
+  } catch (error) {
+    const status = error instanceof Error ? /^Firestore create failed \((\d+)\)/.exec(error.message)?.[1] : undefined;
+    console.warn("HaulDirect shipment Firestore write failed", {collection: LOADS, status: status ?? "unknown"});
+    throw new DispatchError(status === "403" || status === "401"
+      ? "Firestore denied the shipment write. Check the HaulDirect service account permissions."
+      : "Shipment write was not confirmed by Firestore. Refresh Active Loads before retrying.",
+      status === "403" || status === "401" ? "firestore_write_denied" : "firestore_write_failed", 503);
+  }
+  console.info("HaulDirect shipment Firestore write confirmed", {collection: LOADS});
   const leadId = text(body, "leadId", 100);
   if (leadId) await setLeadStatus(account, leadId, "booked");
 }
@@ -268,6 +288,21 @@ async function editLoad(
 export async function fleetAction(account: Account, user: FleetUser, body: Record<string, unknown>, origin: string) {
   const action = text(body, "action", 20);
   const id = text(body, "id", 100);
+
+  if (action === "confirmEvidence") {
+    const phase = body.phase;
+    if (phase !== "pickup" && phase !== "delivery") invalid("Choose the evidence phase.");
+    return editLoad(account, user, id, doc => {
+      const all = signoffs(doc);
+      if (phase === "delivery" && deliveryEvidenceLocked(toLoad(doc).status)) invalid("Delivery sign-off opens once the load is in transit.");
+      const current = all[phase];
+      const issue = evidenceConfirmationIssue(current, body.photoIds);
+      if (issue) throw new DispatchError(issue === "stale" ? "Photo evidence changed. Review the current photos again." : issue === "locked" ? "That sign-off is already signed." : "Save at least one photo before confirming.", issue, issue === "evidence_required" ? 422 : 409);
+      if (photoEvidenceConfirmed(current)) return { signoffsJson: JSON.stringify(all) };
+      all[phase] = { ...current, photoConfirmedAt: new Date().toISOString(), photoConfirmedBy: user.email };
+      return { signoffsJson: JSON.stringify(all) };
+    });
+  }
 
   if (action === "advance") {
     const from = text(body, "from", 20) as LoadStatus;
@@ -315,23 +350,31 @@ export async function fleetAction(account: Account, user: FleetUser, body: Recor
     });
     return;
   }
-  if (action === "addUnit") {
-    const kind = body.kind === "trailer" ? "trailer" : "truck";
+  if (action === "addUnit" || action === "editUnit") {
+    const editing = action === "editUnit";
+    if (editing && !/^[A-Za-z0-9_-]{1,100}$/.test(id)) invalid("Unknown unit.");
+    const existing = editing ? await fsGet(account, UNITS, id) : null;
+    if (editing && !existing) throw new DispatchError("That unit isn't on the roster.", "not_found", 404);
+    if (existing && body.expectedRevision !== undefined && (typeof body.expectedRevision !== "string" || body.expectedRevision !== existing.updateTime)) throw new DispatchError("Equipment changed. Refresh before editing.", "stale",409);
+    const kind = existing ? (str(existing, "kind") === "trailer" ? "trailer" : "truck") : body.kind === "trailer" ? "trailer" : "truck";
     const unitNumber = text(body, "unitNumber", 20);
     if (!unitNumber) invalid("Enter a unit number.");
     const units = await fsList(account, UNITS, 200);
-    if (units.some((u) => str(u, "kind") === kind && str(u, "unitNumber").toLowerCase() === unitNumber.toLowerCase())) {
-      invalid("That unit number is already on the roster.");
+    if (units.some((u) => (!editing || u.id !== id) && str(u, "kind") === kind && str(u, "unitNumber").toLowerCase() === unitNumber.toLowerCase())) invalid("That unit number is already on the roster.");
+    const driverId = text(body, "driverId", 100);
+    if (driverId && driverId !== OWNER_DRIVER && driverId !== (existing ? str(existing,"driverId") : "") && !(await listDrivers(account)).some(d => d.id === driverId && d.active)) invalid("Choose an active driver.");
+    let details: ReturnType<typeof equipmentDetails>;
+    try { details = equipmentDetails(body, kind); } catch (e) { invalid(e instanceof Error ? e.message : "Check equipment details."); }
+    const fields = { unitNumber, specs: text(body, "specs", 120), driverId, ...details };
+    if (existing) {
+      await withTx(account, async tx => {
+        const doc = await tx.get(UNITS,id);
+        if (!doc) throw new DispatchError("That unit isn't on the roster.", "not_found",404);
+        tx.patch(UNITS,id,fields,existing.updateTime);
+      });
+    } else {
+      await fsCreate(account, UNITS, { ...fields, kind, status:"available", testRun:testRunOf(body), createdAt:new Date().toISOString() });
     }
-    await fsCreate(account, UNITS, {
-      kind,
-      unitNumber,
-      specs: text(body, "specs", 120),
-      status: "available",
-      driverId: text(body, "driverId", 100),
-      testRun: testRunOf(body),
-      createdAt: new Date().toISOString(),
-    });
     return;
   }
   if (action === "unitStatus") {
@@ -378,8 +421,9 @@ export async function saveFleetFile(
     if (phase === "delivery" && deliveryEvidenceLocked(status)) {
       invalid("Delivery sign-off opens once the load is in transit.");
     }
+    if (kind === "photo" && photoEvidenceConfirmed(signoff)) throw new DispatchError("The carrier confirmed these photos. Photo evidence is sealed.", "locked");
     if (kind === "photo" && signoff.photos.length >= MAX_PHASE_PHOTOS) invalid("12 photos is the limit.");
-    if (kind === "signature" && !signoff.photos.length) throw new DispatchError("Save at least one photo before signing.", "evidence_required", 422);
+    if (kind === "signature" && (!signoff.photos.length || !photoEvidenceConfirmed(signoff))) throw new DispatchError("Confirm photo evidence before collecting the customer signature.", "evidence_required", 422);
     return all;
   };
   const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
@@ -408,4 +452,16 @@ export async function fleetFileKey(account: Account, user: FleetUser, id: string
   const all = signoffs(doc);
   const keys = [all.pickup, all.delivery].flatMap((s) => [s.signatureKey, ...s.photos.map((p) => p.key)]);
   return key && keys.includes(key) ? key : null;
+}
+
+// The PDF is rendered from the same private evidence as the operational shipment.
+// No document write, public URL, or test shipment is created by this read.
+export async function fleetDocumentLoad(account: Account, user: FleetUser, id: string, phase: Phase) {
+  const doc = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? await fsGet(account, LOADS, id) : null;
+  if (!doc || (user.role === "driver" && str(doc, "driverId") !== user.driver.id))
+    throw new DispatchError("That load isn't available.", "not_found", 404);
+  const load = toLoad(doc);
+  if (!fleetDocumentReady(load, phase))
+    throw new DispatchError("Complete and sign the required evidence before opening this document.", "document_locked", 409);
+  return load;
 }

@@ -63,7 +63,7 @@ export function ShipmentWorkspace({ snapshot, trucks, single, act, lang, lead, d
           <div><h1 className="text-2xl font-black sm:text-3xl">{kind === "auto" ? label("Create Auto Shipment","Crear envío de vehículos") : label("Create Freight Shipment","Crear envío de carga")}</h1></div>
           <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-hd-gold/30 px-3 py-2 text-sm" onClick={() => setKind(null)}><ArrowLeft className="size-4"/>{label("Shipment type","Tipo de envío")}</button>
         </div>
-        <LoadForm key={kind} kind={kind} snapshot={snapshot} trucks={trucks} single={single} t={translator(lang)} act={act} lang={lang} lead={lead} draft={localDraft} onDraft={save} draftStored={lead ? false : draftStored} onDone={onDone}/>
+        <LoadForm key={kind} kind={kind} snapshot={snapshot} trucks={trucks} single={single} t={translator(lang)} act={act} lang={lang} lead={lead} draft={localDraft} onDraft={save} draftStored={lead ? false : draftStored} serverError={error} onDone={onDone}/>
       </>}
     </main>
   </div>;

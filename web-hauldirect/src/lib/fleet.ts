@@ -1,5 +1,6 @@
 // Shared shapes for the Shipper & Self-Dispatch dashboard. The iOS app decodes the same JSON.
 
+import type { EquipmentDetails } from "@/lib/equipment-profile";
 import type { CarrierProfile, Contact, Invoice, Lead, Sending } from "@/lib/billing";
 
 export const EQUIPMENT = ["wedge3", "gooseneck40", "hotshot", "dryvan", "semi"] as const;
@@ -12,7 +13,7 @@ export const OWNER_DRIVER = "owner";
 
 export type Phase = "pickup" | "delivery";
 export type SignoffPhoto = { id: string; key: string; by: string; at: string };
-export type Signoff = { photos: SignoffPhoto[]; signerName: string; signedAt: string; signatureKey: string };
+export type Signoff = { photos: SignoffPhoto[]; signerName: string; signedAt: string; signatureKey: string; photoConfirmedAt?: string; photoConfirmedBy?: string };
 
 export type FleetUnit = {
   id: string;
@@ -22,6 +23,8 @@ export type FleetUnit = {
   status: "available" | "maintenance";
   driverId: string;
   onLoad: boolean;
+  details?: EquipmentDetails;
+  revision?: string;
 };
 
 export type FleetLoad = {
@@ -83,7 +86,8 @@ export type FleetLoad = {
   delivery: Signoff;
 };
 
-export type FleetDriver = { id: string; name: string };
+// The server returns active drivers only; older snapshots omit the explicit flag.
+export type FleetDriver = { id: string; name: string; active?: boolean };
 
 export type FleetKpis = {
   activeLoads: number;
@@ -93,6 +97,8 @@ export type FleetKpis = {
 };
 
 export type FleetSnapshot = {
+  equipmentVersion?: 1;
+  documentsVersion?: 1;
   me: { role: "owner" | "driver"; driverId: string; name: string };
   units: FleetUnit[];
   loads: FleetLoad[];

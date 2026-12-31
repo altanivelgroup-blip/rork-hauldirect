@@ -18,7 +18,7 @@ import { isoDate } from "@/lib/transport-request";
 import { VinScan } from "@/components/hd/vin-scan";
 import type { TransportDraft } from "@/lib/transport-workspace";
 import { workspaceLabel } from "@/lib/transport-workspace";
-import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, phaseComplete, signatureRecorded } from "@/lib/evidence";
+import { canAddEvidencePhoto, deliveryEvidenceLocked, MAX_PHASE_PHOTOS, phaseComplete, signatureRecorded, photoEvidenceConfirmed } from "@/lib/evidence";
 import { evidenceTitle } from "@/components/hd/fleet/evidence";
 import { FREIGHT_CATEGORIES, FREIGHT_NUMBERS, loadAssignment, readiness, shipmentNumbers, shipmentPayload, VIN_PATTERN } from "@/lib/shipment-creation";
 import type { ShipmentKind, ShipmentValues } from "@/lib/shipment-creation";
@@ -67,11 +67,11 @@ function ShipmentSection({ title, children }: { title: string; children: ReactNo
 }
 
 export function LoadForm({
-  snapshot, trucks, single, t, act, onDone, lead, lang = "en", draft, onDraft, draftStored = true, kind = "auto", onSaveDraft,
+  snapshot, trucks, single, t, act, onDone, lead, lang = "en", draft, onDraft, draftStored = true, kind = "auto", onSaveDraft, serverError,
 }: {
   snapshot: FleetSnapshot; trucks: FleetUnit[]; single: boolean; t: T; act: Act; onDone: () => void;
   lead?: Lead; lang?: Lang; draft?: TransportDraft | null; onDraft?: (draft: TransportDraft) => void;
-  draftStored?: boolean; kind?: ShipmentKind; onSaveDraft?: () => void;
+  draftStored?: boolean; kind?: ShipmentKind; onSaveDraft?: () => void; serverError?: string;
 }) {
   const today = isoDate(new Date());
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
@@ -233,7 +233,7 @@ export function LoadForm({
     </Dialog.Root>
     <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-hd-gold/25 bg-[#0F1A2B] px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6" aria-label={w("Shipment actions", "Acciones del envío")}>
       <div className="mx-auto flex max-w-[1800px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 text-xs text-[#C7CCD3]" aria-live="polite">{error ? <span className="text-[#FCA5A5]" role="alert">{error}</span> : ready ? w("All required fields ready.", "Todos los datos requeridos están listos.") : `${w("Missing", "Faltan")}: ${missing.length} · ${missing[0]?.label ?? ""}`}</div>
+        <div className="min-w-0 text-xs text-[#C7CCD3]" aria-live="polite">{error || serverError ? <span className="text-[#FCA5A5]" role="alert">{error || serverError}</span> : ready ? w("All required fields ready.", "Todos los datos requeridos están listos.") : `${w("Missing", "Faltan")}: ${missing.length} · ${missing[0]?.label ?? ""}`}</div>
         <div className="flex flex-wrap items-center gap-2">
           {onDraft && !lead && <button type="button" className="rounded-lg border border-hd-gold/25 px-3 py-2 text-sm" onClick={() => { onDraft(currentDraft()); setSaved(true); onSaveDraft?.(); }}>{saved ? w("Draft saved", "Borrador guardado") : w("Save Draft", "Guardar borrador")}</button>}
           <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-hd-gold/40 px-3 py-2 text-sm font-semibold" onClick={() => setPreview(true)}><Eye className="size-4"/>{w("Preview", "Vista previa")}</button>
@@ -247,6 +247,8 @@ export function UnitForm({
   snapshot,
   kind: initial,
   fixedKind = false,
+  existing,
+  lang = "en",
   t,
   act,
   onDone,
@@ -254,23 +256,26 @@ export function UnitForm({
   snapshot: FleetSnapshot;
   kind: "truck" | "trailer";
   fixedKind?: boolean;
+  existing?: FleetUnit;
+  lang?: Lang;
   t: T;
   act: Act;
   onDone: () => void;
 }) {
-  const [v, setV] = useState<ShipmentValues>({ kind: initial });
+  const [v, setV] = useState<ShipmentValues>({ kind: initial, ...existing?.details, unitNumber:existing?.unitNumber ?? "", specs:existing?.specs ?? "", driverId:existing?.driverId ?? "" });
+  const w = (en:string,es:string) => workspaceLabel(lang,en,es);
   const [busy, setBusy] = useState(false);
   const set = (key: string, value: string) => setV((old) => ({ ...old, [key]: value }));
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    const ok = await act({ ...v, action: "addUnit" });
+    const ok = await act({ ...v, specs:v.specs || [v.year,v.make,v.model,v.trailerType].filter(Boolean).join(" "), action: existing ? "editUnit" : "addUnit", ...(existing ? {id:existing.id} : {}) });
     setBusy(false);
     if (ok) onDone();
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      {!fixedKind && <Field id="kind" label={t("equipment")}>
+      {!fixedKind && !existing && <Field id="kind" label={t("equipment")}>
         <SelectInput id="kind" value={v.kind} onChange={(e) => set("kind", e.target.value)}>
           <option value="truck">{t("truck")}</option>
           <option value="trailer">{t("trailer")}</option>
@@ -282,7 +287,20 @@ export function UnitForm({
       <Field id="specs" label={t("specs")}>
         <TextInput id="specs" maxLength={120} value={v.specs ?? ""} onChange={(e) => set("specs", e.target.value)} />
       </Field>
-      {v.kind === "truck" && (
+      <p className="text-sm text-[#C7CCD3]">{w("Only the unit number is required. Add details when available.","Solo se requiere el número de unidad. Agrega detalles cuando estén disponibles.")}</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {([
+          ["make","Make","Marca"],["model","Model","Modelo"],["year","Year","Año"],
+          ...(v.kind === "truck" ? [["truckType","Truck type","Tipo de camión"],["rearWheelSetup","Rear wheel setup","Ruedas traseras"],["fuelType","Fuel type","Combustible"],["mpgEmpty","MPG empty","MPG vacío"],["mpgLoaded","MPG loaded","MPG cargado"],["mpgTowing","MPG towing","MPG remolcando"],["tankGallons","Tank size (gal)","Tanque (gal)"],["odometer","Odometer","Odómetro"]] : [["trailerType","Trailer type","Tipo de remolque"],["carCapacity","Vehicle capacity (if applicable)","Capacidad de vehículos"]]),
+          ["vin","VIN","VIN"],["plate","Plate","Matrícula"],["registrationState","Registration state","Estado de registro"],["registrationType","Registration type","Tipo de registro"],["registrationExpiration","Registration expiration","Vencimiento de registro"],["inspectionExpiration","Inspection expiration","Vencimiento de inspección"],["notes","Notes","Notas"]
+        ]).map(([key,en,es]) => <Field key={key} id={key} label={w(en,es)}>
+          {key==="rearWheelSetup" || key==="fuelType" || key==="registrationType" ? <SelectInput id={key} value={v[key] ?? ""} onChange={e=>set(key,e.target.value)}>
+            <option value="">—</option>
+            {(key==="rearWheelSetup" ? ["Single Rear Wheel","Dually"] : key==="fuelType" ? ["Diesel","Gas","Electric","Other"] : ["Standard","Permanent"]).map(option=><option key={option} value={option}>{option}</option>)}
+          </SelectInput> : <TextInput id={key} type={key.endsWith("Expiration") ? "date" : "text"} maxLength={key==="notes"?1000:120} value={v[key] ?? ""} onChange={e=>set(key,e.target.value)} />}
+        </Field>)}
+      </div>
+      {(
         <Field id="unitDriver" label={t("defaultDriver")}>
           <SelectInput id="unitDriver" value={v.driverId ?? ""} onChange={(e) => set("driverId", e.target.value)}>
             <option value="">—</option>
@@ -291,13 +309,13 @@ export function UnitForm({
         </Field>
       )}
       <GoldButton type="submit" loading={busy}>
-        {t("add")}
+        {existing ? w("Save changes","Guardar cambios") : t("add")}
       </GoldButton>
     </form>
   );
 }
 
-async function jpeg(file: File): Promise<Blob> {
+export async function jpeg(file: File): Promise<Blob> {
   let image: ImageBitmap | HTMLImageElement;
   let previewUrl = "";
   try {
@@ -332,7 +350,7 @@ async function jpeg(file: File): Promise<Blob> {
   }
 }
 
-function PrivateImage({ user, loadId, fileKey, alt, className, lang }: { user: User; loadId: string; fileKey: string; alt: string; className: string; lang: Lang }) {
+function PrivateImage({ user, loadId, fileKey, alt, className, lang, quickEvidence = false }: { user: User; loadId: string; fileKey: string; alt: string; className: string; lang: Lang; quickEvidence?: boolean }) {
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -343,7 +361,7 @@ function PrivateImage({ user, loadId, fileKey, alt, className, lang }: { user: U
     setUrl("");
     setFailed(false);
     void (async () => {
-      const res = await fetch(`/api/fleet/file?id=${encodeURIComponent(loadId)}&key=${encodeURIComponent(fileKey)}`, {
+      const res = await fetch(`/api/fleet/file?id=${encodeURIComponent(loadId)}&key=${encodeURIComponent(fileKey)}${quickEvidence ? "&quickEvidence=1" : ""}`, {
         headers: { authorization: `Bearer ${await user.getIdToken()}` },
       });
       if (!res.ok) throw new Error("Evidence could not be loaded.");
@@ -356,27 +374,37 @@ function PrivateImage({ user, loadId, fileKey, alt, className, lang }: { user: U
       live = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [user, loadId, fileKey, attempt]);
+  }, [user, loadId, fileKey, attempt, quickEvidence]);
   if (failed) return <button type="button" onClick={() => setAttempt(n => n + 1)} className={`${className} grid place-items-center bg-[#1B222E] p-1 text-xs`}>{w("Retry image", "Reintentar imagen")}</button>;
   return url ? <img src={url} alt={alt} className={className} /> : <div className={`${className} animate-pulse bg-[#1B222E]`} role="status" aria-label={w("Loading evidence", "Cargando evidencia")} />;
 }
 
 export function SignoffSection({
-  user, load, phase, t, lang, onSnapshot,
+  user, load, phase, t, lang, onSnapshot, onQuickUpload, quickConfirmation,
 }: {
   user: User;
-  load: FleetLoad;
+  load: Pick<FleetLoad,"id"|"status"|"pickup"|"delivery">;
   phase: Phase;
   t: T;
   lang: Lang;
-  onSnapshot: (next: FleetSnapshot) => void;
+  onSnapshot?: (next: FleetSnapshot) => void;
+  onQuickUpload?: (form: FormData) => Promise<void>;
+  quickConfirmation?: { confirmedAt: string; onConfirm: () => Promise<void> };
 }) {
   const w = (en: string, es: string) => workspaceLabel(lang, en, es);
   const data = load[phase];
   const locked = phase === "delivery" && deliveryEvidenceLocked(load.status);
   const complete = phaseComplete(data);
   const signed = signatureRecorded(data);
-  const canAddPhoto = !locked && canAddEvidencePhoto(data);
+  const confirmedAt = onQuickUpload ? quickConfirmation?.confirmedAt ?? "" : photoEvidenceConfirmed(data) ? data.photoConfirmedAt ?? "" : "";
+  const confirmation = onQuickUpload ? quickConfirmation : {
+    confirmedAt,
+    onConfirm: async () => {
+      if (!onSnapshot) throw new Error("Evidence destination is not configured.");
+      onSnapshot(await operatorFetch<FleetSnapshot>(user, "/api/fleet", { method: "POST", body: JSON.stringify({action:"confirmEvidence", id:load.id, phase, photoIds:data.photos.map(p=>p.id)}) }));
+    },
+  };
+  const canAddPhoto = !locked && canAddEvidencePhoto(data) && !confirmedAt;
   const supplemental = Boolean(data.signedAt && !data.photos.length && signed);
   const remaining = supplemental ? 1 : MAX_PHASE_PHOTOS - data.photos.length;
   const signerLabel = phase === "pickup" ? w("Pickup shipper / dealer name", "Nombre del embarcador / concesionario") : w("Delivery receiver name", "Nombre de quien recibe");
@@ -429,7 +457,9 @@ export function SignoffSection({
     form.set("kind", kind);
     form.set("signerName", kind === "signature" ? name.trim() : "");
     form.set("file", new File([blob], kind === "photo" ? "photo.jpg" : "signature.png", { type: blob.type }));
-    onSnapshot(await operatorFetch<FleetSnapshot>(user, "/api/fleet/file", { method: "POST", body: form }));
+    if (onQuickUpload) await onQuickUpload(form);
+    else if (onSnapshot) onSnapshot(await operatorFetch<FleetSnapshot>(user, "/api/fleet/file", { method: "POST", body: form }));
+    else throw new Error("Evidence destination is not configured.");
   }
 
   async function run(work: () => Promise<void>) {
@@ -466,6 +496,7 @@ export function SignoffSection({
 
   function sign() {
     const canvas = pad.current;
+    if (!confirmedAt) { setError(w("Confirm photo evidence before signing.","Confirma las fotos antes de firmar.")); return; }
     if (!data.photos.length || locked || data.signedAt) {
       setError(w("Save at least one photo before signing.", "Guarda al menos una foto antes de firmar."));
       return;
@@ -501,7 +532,7 @@ export function SignoffSection({
           {data.photos.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {data.photos.map((p, i) => (
               <figure key={p.id} className="min-w-0">
-                <PrivateImage user={user} loadId={load.id} fileKey={p.key} alt={`${t(phase)} ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" lang={lang} />
+                <PrivateImage quickEvidence={Boolean(onQuickUpload)} user={user} loadId={load.id} fileKey={p.key} alt={`${t(phase)} ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" lang={lang} />
                 <figcaption className="mt-1 text-[10px] text-[#C7CCD3]">{p.at ? new Date(p.at).toLocaleString(lang === "es" ? "es-US" : "en-US") : ""}</figcaption>
               </figure>
             ))}
@@ -518,12 +549,18 @@ export function SignoffSection({
                 onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; choosePhotos(files); }} />
             </label>
           </div>}
-          <div className="mt-5 border-t border-hd-gold/20 pt-4">
+          {confirmation && !confirmedAt && !data.signedAt ? (
+            <div className="mt-5 space-y-3 border-t border-hd-gold/20 pt-4">
+              <p className="text-sm text-[#C7CCD3]">{w("Review all photos. Confirm when the evidence is complete; this seals the photo set and opens the customer signature.","Revisa todas las fotos. Confirma cuando la evidencia esté completa; esto sella las fotos y abre la firma del cliente.")}</p>
+              <GoldButton type="button" disabled={!data.photos.length} loading={busy} onClick={()=>void run(async()=>{await confirmation.onConfirm();setProgress(w("Evidence confirmed. Signature unlocked.","Evidencia confirmada. Firma habilitada."));})}>{w("Confirm evidence complete","Confirmar evidencia completa")}</GoldButton>
+            </div>
+          ) : (<div className="mt-5 border-t border-hd-gold/20 pt-4">
+            {confirmedAt && <p className="mb-2 text-sm text-emerald-300">{w("Photo evidence confirmed","Evidencia fotográfica confirmada")}</p>}
             <h4 className="font-semibold text-hd-gold-hi">{signatureLabel}</h4>
             {data.signedAt ? (
               <div className="mt-3">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-300"><Check className="size-4" />{t("signedBy")} {data.signerName} · {new Date(data.signedAt).toLocaleString(lang === "es" ? "es-US" : "en-US")}</p>
-                {data.signatureKey ? <PrivateImage user={user} loadId={load.id} fileKey={data.signatureKey} alt={signatureLabel} className="mt-2 h-24 w-full rounded-lg bg-[#F4F1EA] object-contain" lang={lang} /> : <p className="mt-2 text-xs text-amber-300">{w("Signature image is missing from this older record.", "Falta la imagen de firma en este registro anterior.")}</p>}
+                {data.signatureKey ? <PrivateImage quickEvidence={Boolean(onQuickUpload)} user={user} loadId={load.id} fileKey={data.signatureKey} alt={signatureLabel} className="mt-2 h-24 w-full rounded-lg bg-[#F4F1EA] object-contain" lang={lang} /> : <p className="mt-2 text-xs text-amber-300">{w("Signature image is missing from this older record.", "Falta la imagen de firma en este registro anterior.")}</p>}
               </div>
             ) : !data.photos.length ? (
               <p className="mt-2 rounded-lg border border-hd-gold/20 p-3 text-sm text-[#C7CCD3]">{w("Save at least one photo above to unlock the signature.", "Guarda al menos una foto arriba para habilitar la firma.")}</p>
@@ -539,7 +576,7 @@ export function SignoffSection({
                 </div>
               </div>
             )}
-          </div>
+          </div>)}
         </>
       )}
       {progress && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-[#C7CCD3]">{busy && <Loader2 className="size-4 animate-spin" />}{progress}</p>}

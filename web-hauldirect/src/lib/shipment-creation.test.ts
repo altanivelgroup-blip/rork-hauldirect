@@ -29,6 +29,16 @@ describe("dedicated shipment workspace validation",()=>{
    expect(loadAssignment({},[],snapshot,true).truckOK).toBe(false);
    expect(loadAssignment({},[{...unit,status:"maintenance"}],snapshot,true).truckOK).toBe(false);
  });
+ it("does not report ready when the assigned driver is inactive",()=>{
+   const assigned={...unit,driverId:"D"};
+   const inactive={drivers:[{id:"D",active:false}]} as unknown as FleetSnapshot;
+   const active={drivers:[{id:"D",active:true}]} as unknown as FleetSnapshot;
+   expect(loadAssignment({},[assigned],inactive,true).driverOK).toBe(false);
+   expect(loadAssignment({},[assigned],active,true).driverOK).toBe(true);
+   const legacy={drivers:[{id:"D",name:"Driver"}]} as FleetSnapshot;
+   expect(loadAssignment({},[assigned],legacy,true).driverOK).toBe(true);
+   expect(loadAssignment({},[assigned],snapshot,true).driverOK).toBe(false);
+ });
  it("keeps legacy drafts without an invented cargo type",()=>{
    expect(kindOf(undefined)).toBeNull();expect(kindOf("freight")).toBe("freight");
  });
