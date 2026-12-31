@@ -4,7 +4,7 @@ import type { FieldValue, FsDoc, Tx } from "@/server/store";
 const mock = vi.hoisted(() => ({ check: vi.fn(), account: vi.fn(), tx: vi.fn(), list: vi.fn() }));
 vi.mock("@/server/firebase", () => ({ checkFirebaseIdToken: mock.check, serviceAccount: mock.account }));
 vi.mock("@/server/store", () => ({ withTx: mock.tx, fsList: mock.list }));
-import { admitTenant, authorizePlatformAdmin, authorizeTenantUser, listTenantRegistry, readTenantWorkspace, registerTenantTruck, setTenantStatus, TENANT_LIMIT, TRUCK_LIMIT } from "./tenant-foundation";
+import { admitTenant, authorizePlatformAdmin, authorizeTenantUser, listTenantRegistry, readTenantWorkspace, registerTenantTruck, setTenantStatus, setCarrierLimit, readCarrierCapacity, TENANT_LIMIT, TRUCK_LIMIT } from "./tenant-foundation";
 
 const registry = "hdTenantRegistryV1/founding";
 const tenants = "hdTenantsV1/";
@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.stubEnv("HD_PLATFORM_ADMIN_UIDS", "admin-uid");
   vi.stubEnv("HD_OPERATOR_EMAILS", "legacy@example.test");
   records = new Map(); lock = Promise.resolve(); writes = [];
-  seed(registry, { schemaVersion: 1, allocatedCount: 0 });
+  seed(registry, { schemaVersion: 1, allocatedCount: 0, carrierLimit: TENANT_LIMIT });
   mock.account.mockReturnValue({ project_id: "test-only", client_email: "test", private_key: "not-real" });
   mock.check.mockImplementation(async token => token === "invalid" ? { ok: false } : { ok: true, operator: { uid: token, email: "legacy@example.test" } });
   mock.list.mockImplementation(async (_account, collection) => [...records.entries()].filter(([k]) => k.startsWith(collection + "/")).map(([,v]) => structuredClone(v)));
@@ -137,13 +137,13 @@ describe("admission and namespaced access", () => {
     await expect(admit("alpha","b")).rejects.toMatchObject({code:"tenant_exists"});
     expect(records.get(registry)?.fields.allocatedCount).toBe(1);
   });
-  it.each([undefined, -1, 0.5, 11, "0"])("missing/corrupt count %s is not reset", async value => {
+  it.each([undefined, -1, 0.5, 26, "0"])("missing/corrupt count %s is not reset", async value => {
     if (value===undefined) records.delete(registry);
-    else seed(registry,{schemaVersion:1,allocatedCount:value});
+    else seed(registry,{schemaVersion:1,allocatedCount:value,carrierLimit:TENANT_LIMIT});
     await expect(admit("alpha","a")).rejects.toMatchObject({code:"registry_inconsistent"});
     expect(writes).toHaveLength(0);
   });
-  it("enforces ten total slots and serializes concurrent final-slot attempts in the fake", async () => {
+  it("enforces 25 total slots and serializes concurrent final-slot attempts in the fake", async () => {
     for (let i=0;i<TENANT_LIMIT-1;i++) await admit("carrier-"+i,"owner-"+i);
     const outcomes=await Promise.allSettled([admit("final-a","owner-a"),admit("final-b","owner-b")]);
     expect(outcomes.filter(o=>o.status==="fulfilled")).toHaveLength(1);
@@ -151,6 +151,40 @@ describe("admission and namespaced access", () => {
     expect(records.get(registry)?.fields.allocatedCount).toBe(TENANT_LIMIT);
     expect(await listTenantRegistry(await admin())).toHaveLength(TENANT_LIMIT);
     await expect(admit("extra-carrier","extra-owner")).rejects.toMatchObject({code:"carrier_limit_reached"});
+  });
+});
+describe("administrator-controlled carrier limit", () => {
+  it("starts at 25, with 125 registered truck slots across tenants", async () => {
+    expect(await readCarrierCapacity(await admin())).toEqual({ carrierLimit:25, allocatedCount:0, reviewedCeiling:25, truckLimit:5 });
+    expect(TENANT_LIMIT * TRUCK_LIMIT).toBe(125);
+  });
+  it("allows only platform admin to tune capacity and audits changes", async () => {
+    const a=await admin();
+    await expect(setCarrierLimit(await user("carrier-owner") as never, 2)).rejects.toMatchObject({code:"platform_admin_required"});
+    await expect(setCarrierLimit(a, 2)).resolves.toMatchObject({carrierLimit:2});
+    await admit("alpha","alpha-owner"); await admit("bravo","bravo-owner");
+    await expect(admit("charlie","charlie-owner")).rejects.toMatchObject({code:"carrier_limit_reached"});
+    expect([...records.values()].some(doc=>doc.fields.action==="carrier_limit.changed")).toBe(true);
+    await expect(setCarrierLimit(a, 1)).rejects.toMatchObject({code:"limit_below_allocations"});
+    await expect(setCarrierLimit(a, 25)).resolves.toMatchObject({carrierLimit:25});
+    await expect(admit("charlie","charlie-owner")).resolves.toMatchObject({tenantId:"charlie"});
+  });
+  it.each([0, 26, 1.5, "25", null])("rejects invalid or unreviewed limit %s", async value => {
+    await expect(setCarrierLimit(await admin(), value)).rejects.toMatchObject({code:"invalid_carrier_limit"});
+    expect(writes).toHaveLength(0);
+  });
+  it("fails closed if configured limit is missing or corrupt", async () => {
+    seed(registry,{schemaVersion:1,allocatedCount:0});
+    await expect(admit("alpha","owner")).rejects.toMatchObject({code:"registry_inconsistent"});
+    await expect(setCarrierLimit(await admin(),25)).rejects.toMatchObject({code:"registry_inconsistent"});
+  });
+  it("changing capacity and admitting a tenant cannot breach the new policy (serialized fake)", async () => {
+    await admit("alpha","alpha-owner");
+    const a=await admin();
+    const result=await Promise.allSettled([setCarrierLimit(a,1),admit("bravo","bravo-owner")]);
+    expect(result[0].status).toBe("fulfilled");
+    expect(result[1].status).toBe("rejected");
+    expect(await readCarrierCapacity(a)).toMatchObject({carrierLimit:1,allocatedCount:1});
   });
 });
 describe("truck cap", () => {

@@ -4,7 +4,10 @@ import { checkFirebaseIdToken, serviceAccount } from "@/server/firebase";
 import { type FsDoc, type Tx, withTx, fsList } from "@/server/store";
 
 type Account = NonNullable<ReturnType<typeof serviceAccount>>;
-export const TENANT_LIMIT = 10;
+export const TENANT_LIMIT = 25;
+// Default and reviewed ceiling are both 25. The administrator can tune the launch
+// limit below this ceiling; a future expansion above 25 needs another capacity review.
+export const REVIEWED_TENANT_CEILING = 25;
 export const TRUCK_LIMIT = 5;
 const C = {
   registry: "hdTenantRegistryV1", tenants: "hdTenantsV1",
@@ -45,6 +48,12 @@ function counter(doc: FsDoc | null, key: string, limit: number): number {
   // Missing/corrupt counters must never silently reset capacity.
   if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0 || n > limit) reject("registry_inconsistent", 503);
   return n;
+}
+function registryCapacity(doc: FsDoc | null): { limit: number; allocated: number } {
+  if (!doc || doc.fields.schemaVersion !== 1) reject("registry_inconsistent", 503);
+  const limit = counter(doc, "carrierLimit", REVIEWED_TENANT_CEILING);
+  if (limit < 1) reject("registry_inconsistent", 503);
+  return { limit, allocated: counter(doc, "allocatedCount", limit) };
 }
 function enabled() {
   if (process.env.HD_TENANT_FOUNDATION_ENABLED !== "true") reject("tenant_foundation_disabled", 404);
@@ -105,9 +114,9 @@ export async function admitTenant(actor: Admin, input: { tenantId: unknown; comp
   const t = tenantId(input.tenantId), name = company(input.companyName), owner = uid(input.ownerUid);
   return withTx(actor.account, async tx => {
     const registry = await tx.get(C.registry, REGISTRY);
-    const allocated = counter(registry, "allocatedCount", TENANT_LIMIT);
-    if (!registry || registry.fields.schemaVersion !== 1) reject("registry_inconsistent", 503);
-    if (allocated >= TENANT_LIMIT) reject("carrier_limit_reached", 409);
+    if (!registry) reject("registry_inconsistent", 503);
+    const { limit, allocated } = registryCapacity(registry);
+    if (allocated >= limit) reject("carrier_limit_reached", 409);
     const existing = await tx.get(C.tenants, t);
     const member = await tx.get(C.members, memberId(t, owner));
     if (existing || member) reject("tenant_exists", 409);
@@ -116,6 +125,30 @@ export async function admitTenant(actor: Admin, input: { tenantId: unknown; comp
     tx.create(C.members, memberId(t, owner), { tenantId: t, uid: owner, role: "owner", active: true });
     audit(tx, actor.uid, t, "tenant.admitted", t);
     return { tenantId: t, companyName: name, status: "active" as const, truckCount: 0 };
+  });
+}
+// Keep configuration and admission on the same transaction document, so changing
+// the cap cannot race a concurrent carrier admission. Never reduce below allocations.
+export async function setCarrierLimit(actor: Admin, requested: unknown) {
+  assertAdmin(actor);
+  if (typeof requested !== "number" || !Number.isSafeInteger(requested) || requested < 1 || requested > REVIEWED_TENANT_CEILING) reject("invalid_carrier_limit", 422);
+  return withTx(actor.account, async tx => {
+    const registry = await tx.get(C.registry, REGISTRY);
+    if (!registry) reject("registry_inconsistent", 503);
+    const { limit, allocated } = registryCapacity(registry);
+    if (requested < allocated) reject("limit_below_allocations", 409);
+    if (requested !== limit) {
+      tx.patch(C.registry, REGISTRY, { carrierLimit: requested }, registry.updateTime);
+      audit(tx, actor.uid, "platform", "carrier_limit.changed", String(limit) + "->" + String(requested));
+    }
+    return { carrierLimit: requested, allocatedCount: allocated, reviewedCeiling: REVIEWED_TENANT_CEILING };
+  });
+}
+export async function readCarrierCapacity(actor: Admin) {
+  assertAdmin(actor);
+  return withTx(actor.account, async tx => {
+    const { limit, allocated } = registryCapacity(await tx.get(C.registry, REGISTRY));
+    return { carrierLimit: limit, allocatedCount: allocated, reviewedCeiling: REVIEWED_TENANT_CEILING, truckLimit: TRUCK_LIMIT };
   });
 }
 export async function setTenantStatus(actor: Admin, rawId: unknown, status: unknown) {
@@ -132,8 +165,8 @@ export async function setTenantStatus(actor: Admin, rawId: unknown, status: unkn
 export async function listTenantRegistry(actor: Admin) {
   assertAdmin(actor);
   // Registry reads are informational, never used to authorize or reserve capacity.
-  const docs = await fsList(actor.account, C.tenants, TENANT_LIMIT + 1);
-  if (docs.length > TENANT_LIMIT) reject("registry_inconsistent", 503);
+  const docs = await fsList(actor.account, C.tenants, REVIEWED_TENANT_CEILING + 1);
+  if (docs.length > REVIEWED_TENANT_CEILING) reject("registry_inconsistent", 503);
   return docs.map(doc => {
     verifyTenant(doc, tenantId(doc.id));
     return { tenantId: doc.id, companyName: company(doc.fields.companyName), truckCount: counter(doc, "truckCount", TRUCK_LIMIT), status: doc.fields.status as "active" | "suspended" };
