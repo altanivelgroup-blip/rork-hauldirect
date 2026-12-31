@@ -48,6 +48,7 @@ import { Route as ApiOperatorDriversRouteImport } from './routes/api/operator/dr
 import { Route as ApiOperatorJobsRouteImport } from './routes/api/operator/jobs'
 import { Route as ApiOperatorMeRouteImport } from './routes/api/operator/me'
 import { Route as ApiOperatorScheduleRouteImport } from './routes/api/operator/schedule'
+import { Route as ApiTenantPilotRouteImport } from './routes/api/tenant/pilot'
 import { Route as ApiTrackTokenRouteImport } from './routes/api/track/$token'
 import { Route as ApiVinVinRouteImport } from './routes/api/vin/$vin'
 import { Route as ApiZipZipRouteImport } from './routes/api/zip/$zip'
@@ -252,6 +253,11 @@ const ApiOperatorScheduleRoute = ApiOperatorScheduleRouteImport.update({
   path: '/api/operator/schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTenantPilotRoute = ApiTenantPilotRouteImport.update({
+  id: '/api/tenant/pilot',
+  path: '/api/tenant/pilot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTrackTokenRoute = ApiTrackTokenRouteImport.update({
   id: '/api/track/$token',
   path: '/api/track/$token',
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
   '/api/operator/schedule': typeof ApiOperatorScheduleRoute
+  '/api/tenant/pilot': typeof ApiTenantPilotRoute
   '/api/track/$token': typeof ApiTrackTokenRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
@@ -381,6 +388,7 @@ export interface FileRoutesByTo {
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
   '/api/operator/schedule': typeof ApiOperatorScheduleRoute
+  '/api/tenant/pilot': typeof ApiTenantPilotRoute
   '/api/track/$token': typeof ApiTrackTokenRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
@@ -431,6 +439,7 @@ export interface FileRoutesById {
   '/api/operator/jobs': typeof ApiOperatorJobsRoute
   '/api/operator/me': typeof ApiOperatorMeRoute
   '/api/operator/schedule': typeof ApiOperatorScheduleRoute
+  '/api/tenant/pilot': typeof ApiTenantPilotRoute
   '/api/track/$token': typeof ApiTrackTokenRoute
   '/api/vin/$vin': typeof ApiVinVinRoute
   '/api/zip/$zip': typeof ApiZipZipRoute
@@ -482,6 +491,7 @@ export interface FileRouteTypes {
     | '/api/operator/jobs'
     | '/api/operator/me'
     | '/api/operator/schedule'
+    | '/api/tenant/pilot'
     | '/api/track/$token'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
@@ -531,6 +541,7 @@ export interface FileRouteTypes {
     | '/api/operator/jobs'
     | '/api/operator/me'
     | '/api/operator/schedule'
+    | '/api/tenant/pilot'
     | '/api/track/$token'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
@@ -580,6 +591,7 @@ export interface FileRouteTypes {
     | '/api/operator/jobs'
     | '/api/operator/me'
     | '/api/operator/schedule'
+    | '/api/tenant/pilot'
     | '/api/track/$token'
     | '/api/vin/$vin'
     | '/api/zip/$zip'
@@ -630,6 +642,7 @@ export interface RootRouteChildren {
   ApiOperatorJobsRoute: typeof ApiOperatorJobsRoute
   ApiOperatorMeRoute: typeof ApiOperatorMeRoute
   ApiOperatorScheduleRoute: typeof ApiOperatorScheduleRoute
+  ApiTenantPilotRoute: typeof ApiTenantPilotRoute
   ApiTrackTokenRoute: typeof ApiTrackTokenRoute
   ApiVinVinRoute: typeof ApiVinVinRoute
   ApiZipZipRoute: typeof ApiZipZipRoute
@@ -916,6 +929,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOperatorScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tenant/pilot': {
+      id: '/api/tenant/pilot'
+      path: '/api/tenant/pilot'
+      fullPath: '/api/tenant/pilot'
+      preLoaderRoute: typeof ApiTenantPilotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/track/$token': {
       id: '/api/track/$token'
       path: '/api/track/$token'
@@ -1014,6 +1034,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOperatorJobsRoute: ApiOperatorJobsRoute,
   ApiOperatorMeRoute: ApiOperatorMeRoute,
   ApiOperatorScheduleRoute: ApiOperatorScheduleRoute,
+  ApiTenantPilotRoute: ApiTenantPilotRoute,
   ApiTrackTokenRoute: ApiTrackTokenRoute,
   ApiVinVinRoute: ApiVinVinRoute,
   ApiZipZipRoute: ApiZipZipRoute,

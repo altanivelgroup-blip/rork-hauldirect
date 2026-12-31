@@ -1,6 +1,7 @@
 
 import { FIREBASE_PROJECT_ID } from "@/lib/transport-request";
 import type { PublicConfig, TransportRequestRecord } from "@/lib/transport-request";
+import { isTenantSandboxProject } from "@/server/tenant-project";
 
 // Server-only access to the HaulDirect Firebase project (hauldirect-16e5a).
 // Firestore stays closed to browsers (rules deny every client read and write); this server writes and reads
@@ -324,7 +325,15 @@ export async function checkFirebaseIdToken(idToken: string): Promise<TokenCheck>
   }
 }
 
-async function checkToken(idToken: string): Promise<TokenCheck> {
+// Only the isolated tenant sandbox calls this wrapper. Existing production auth uses
+// checkFirebaseIdToken above, with its original exact project pin.
+export async function checkTenantSandboxToken(idToken: string, project: string): Promise<TokenCheck> {
+  if (!isTenantSandboxProject(project)) return { ok: false, reason: "wrong_project" };
+  try { return await checkToken(idToken, project); }
+  catch { return { ok: false, reason: "verify_error" }; }
+}
+
+async function checkToken(idToken: string, project: string = FIREBASE_PROJECT_ID): Promise<TokenCheck> {
   const fail = (reason: string): TokenCheck => ({ ok: false, reason });
   const parts = idToken.split(".");
   if (parts.length !== 3) return fail("malformed");
@@ -340,8 +349,8 @@ async function checkToken(idToken: string): Promise<TokenCheck> {
   if (header.alg !== "RS256" || !header.kid) return fail("bad_alg");
 
   const now = Math.floor(Date.now() / 1000);
-  if (payload.aud !== FIREBASE_PROJECT_ID) return fail("wrong_project");
-  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return fail("wrong_issuer");
+  if (payload.aud !== project) return fail("wrong_project");
+  if (payload.iss !== `https://securetoken.google.com/${project}`) return fail("wrong_issuer");
   if (typeof payload.exp !== "number" || payload.exp < now) return fail("expired");
   if (typeof payload.iat !== "number" || payload.iat > now + 300) return fail("issued_in_future");
   if (!payload.sub) return fail("no_subject");
