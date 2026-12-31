@@ -1,6 +1,6 @@
 # HaulDirect step 10A — isolated tenant foundation
 
-Baseline: production PR #28 (merge beecace118a9d4ce33047c41eab8f51efa166f4b). Step 10A and the first Step 10B increment include one isolated sandbox-only draft API. Neither increment is wired into a dashboard, Firebase client, signup or legacy collection. No additional carriers may be onboarded by it. Do not deploy or turn on a multi-tenant pilot until every access path is migrated and verified.
+Baseline: production PR #28 (merge beecace118a9d4ce33047c41eab8f51efa166f4b). Step 10A and the first Step 10B increment include one isolated sandbox-only draft API. Neither increment is wired into a dashboard, Firebase client, signup or legacy collection. No additional carriers may be onboarded by it. Release checkpoint policy: the inactive, sandbox-only foundation may be merged as a closed development checkpoint following exact-build and production-disabled checks. Do not activate tenant onboarding, migrate existing data, connect new routes to legacy workflows, or remove the production-disabled gate until every access path is migrated and verified.
 
 ## Guardrails
 - Default disabled; test preview requires HD_TENANT_FOUNDATION_ENABLED=true, an exact dedicated sandbox project/account and a deliberately configured server-only HD_PLATFORM_ADMIN_UIDS allowlist of verified sandbox Firebase UIDs (not the operator email list). Production Vercel environments are refused.
@@ -38,4 +38,22 @@ Create the founding registry doc once, schemaVersion=1, allocatedCount=0, carrie
 | Appearance and maintenance | /api/fleet/appearance, /api/fleet/maintenance; appearance.ts, maintenance.ts | tenant-branded settings, equipment identity, owner permissions |
 | Shared system utilities | /api/config, /api/health, /api/vin/$vin, /api/zip/$zip | preserve legacy project configuration; reviewed sandbox-specific client config and usage controls |
 
-Do not whitelist external tenant users in the legacy operator configuration. The existing site stays on PR #28; no live access path is redirected. Next: provision isolated sandbox with deny-all client rules and least-privilege credentials; two real sandbox identities, API and database concurrency tests; progressively port operational load workflows, evidence and message/storage routes before admin/onboarding.
+Do not whitelist external tenant users in the legacy operator configuration. The existing operational workflows from PR #28 remain unchanged; merging the inactive foundation does not redirect any live access path. Next: provision isolated sandbox with deny-all client rules and least-privilege credentials; two real sandbox identities, API and database concurrency tests; progressively port operational load workflows, evidence and message/storage routes before admin/onboarding.
+
+## Closed-loop release checkpoint
+The production operational baseline is PR #28. PR #29 may be merged only as an inactive security foundation; no tenant signup or multi-tenant production operation is approved. Subsequent development starts from main. Sandbox provisioning, real two-carrier isolation tests, endpoint migration, admin UI, branding and integrations remain explicit gates. A successful signed JWT fixture test covers the unchanged production and separate sandbox token audiences. Unit tests are not live load certification.
+
+Historical drafts #6–#15 were reviewed for age and branch divergence from main; they are archived rather than merged blindly. No branch is deleted and no existing deployment is removed. Their exact references remain recoverable for later targeted review if functionality is needed. This archive does not assert every historical feature made it into main.
+
+| PR | Historical scope | Preserved branch | Preserved commit |
+| --- | --- | --- | --- |
+| #6 | HaulDirect Phase 1 — full-screen Auto and Freight shipment workspace | `feat/hauldirect-phase1-shipment-workspace` | `0899a8b5c81b5a82ff856205b8feb0e6f9e1857d` |
+| #7 | HaulDirect Phase 2 — driver experience & evidence protection | `feat/hauldirect-driver-evidence-protection` | `9298545a96831dc441b977725cb9155bb06e6b9e` |
+| #8 | HaulDirect SOS secure bridge — sender sandbox | `feat/hauldirect-sos-bridge-sandbox` | `e59a1047b5996a67e6b201a374ec9cfb098848de` |
+| #9 | HaulDirect Phase 3 — native driver assignment pilot (read-only) | `feat/hauldirect-phase3-driver-assignments` | `b6ed1a6794602082dddd6183fe16ee940da6bb2f` |
+| #10 | Phase 4 — protected driver evidence and test BOL/POD | `feat/hauldirect-phase4-evidence-pilot` | `f72a8dfbbf3de52bb1407909d0c2858efed8d3c5` |
+| #11 | Phase 5 — private driver messaging and foreground GPS pilot | `feat/hauldirect-phase5-comms-gps-pilot` | `1addbb00a38fb7a17b2830f247fa4666fc471c31` |
+| #12 | Phase 6 — integrated shipment lifecycle and dispatcher security | `feat/hauldirect-phase6-integration` | `7cd694cef939addb195a55890c084e0275833d6f` |
+| #13 | HaulDirect Driver: independent Firebase identity pilot | `feat/hauldirect-firebase-driver-identity` | `b37d59e06d794a8619c65e9e02776841ed055de0` |
+| #14 | HaulDirect Driver: independent read-only Firebase assignment pilot | `feat/hauldirect-firebase-driver-assignments` | `4fa1569cfb60221fdfbda9fe59be4737698c6c2a` |
+| #15 | HaulDirect dispatch: owner edit pencil and visible appearance settings | `feat/hauldirect-dispatch-edit-settings` | `6c9086ec8b7565db0968ba8ee698fe396862f7a1` |
