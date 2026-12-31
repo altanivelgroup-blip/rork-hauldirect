@@ -10,7 +10,8 @@
     "test": "vitest run --passWithNoTests && vitest run --config vitest.browser.config.ts --passWithNoTests",
     "test:browser": "vitest --config vitest.browser.config.ts",
     "test:browser:run": "vitest run --config vitest.browser.config.ts --passWithNoTests",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prebuild": "vitest run src/server/tenant-live-verification.test.ts --reporter=verbose"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
