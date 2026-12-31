@@ -317,3 +317,55 @@ describe("tenant draft API boundary",()=>{
     expect((await call("alpha-owner","alpha","POST","",["create"])).status).toBe(400);
   });
 });
+
+describe("controlled sandbox onboarding HTTP boundary",()=>{
+  async function invoke(token:string|undefined,resource:string,body?:unknown,query="") {
+    const {handleTenantPilot}=await import("./tenant-pilot-api");
+    return handleTenantPilot(new Request("https://test.invalid/api/tenant/pilot?resource="+resource+query,{
+      method:body===undefined?"GET":"POST",
+      headers:{...(token?{authorization:"Bearer "+token}:{}),...(body!==undefined?{"content-type":"application/json"}:{})},
+      ...(body!==undefined?{body:JSON.stringify(body)}:{})
+    }));
+  }
+  const admission={action:"admit",tenantId:"alpha",companyName:"Alpha Trucking",ownerUid:"alpha-owner"};
+  it("allows only the platform admin to admit a carrier, and returns isolated registry data",async()=>{
+    expect((await invoke(undefined,"admin",admission)).status).toBe(401);
+    expect((await invoke("alpha-owner","admin",admission)).status).toBe(403);
+    expect((await invoke("admin-uid","admin",{...admission,role:"admin"})).status).toBe(422);
+    expect(writes).toHaveLength(0);
+    const r=await invoke("admin-uid","admin",admission);
+    expect(r.status).toBe(201);
+    expect(await r.json()).toMatchObject({tenantId:"alpha",companyName:"Alpha Trucking"});
+    expect((await invoke("alpha-owner","admin")).status).toBe(403);
+    expect(await (await invoke("admin-uid","admin")).json()).toMatchObject({capacity:{allocatedCount:1,carrierLimit:25},tenants:[{tenantId:"alpha"}]});
+    expect((await invoke("alpha-owner","workspace",undefined,"&tenant=alpha")).status).toBe(200);
+    expect((await invoke("other-owner","workspace",undefined,"&tenant=alpha")).status).toBe(403);
+    expect((await invoke("admin-uid","admin",admission)).status).toBe(409);
+  });
+  it("keeps admin and truck operations disabled in production",async()=>{
+    vi.stubEnv("VERCEL_ENV","production");
+    expect((await invoke("admin-uid","admin",admission)).status).toBe(404);
+    expect((await invoke("alpha-owner","trucks",{action:"register",unitNumber:"T1"},"&tenant=alpha")).status).toBe(404);
+    expect(mock.tx).not.toHaveBeenCalled();
+    expect(writes).toHaveLength(0);
+  });
+  it("enforces the owner-only truck limit and tenant isolation via HTTP",async()=>{
+    await two();
+    for(let i=0;i<5;i++) expect((await invoke("alpha-owner","trucks",{action:"register",unitNumber:"T"+i},"&tenant=alpha")).status).toBe(201);
+    expect((await invoke("alpha-owner","trucks",{action:"register",unitNumber:"T6"},"&tenant=alpha")).status).toBe(409);
+    expect((await invoke("alpha-owner","trucks",{action:"register",unitNumber:"T0"},"&tenant=bravo")).status).toBe(403);
+    expect((await invoke("bravo-owner","trucks",{action:"register",unitNumber:"T0"},"&tenant=bravo")).status).toBe(201);
+    expect((await invoke("bravo-owner","trucks",{action:"register",unitNumber:"T1",tenantId:"alpha"},"&tenant=bravo")).status).toBe(422);
+  });
+  it("restricts status and capacity changes to platform administration",async()=>{
+    await two();
+    const body={action:"set-status",tenantId:"alpha",status:"suspended"};
+    expect((await invoke("alpha-owner","admin",body)).status).toBe(403);
+    expect((await invoke("admin-uid","admin",body,"&tenant=bravo")).status).toBe(422);
+    expect((await invoke("admin-uid","admin",body)).status).toBe(200);
+    expect((await invoke("alpha-owner","workspace",undefined,"&tenant=alpha")).status).toBe(403);
+    expect((await invoke("bravo-owner","workspace",undefined,"&tenant=bravo")).status).toBe(200);
+    expect((await invoke("admin-uid","admin",{action:"set-limit",limit:1})).status).toBe(409);
+    expect((await invoke("admin-uid","admin",{action:"set-limit",limit:2})).status).toBe(200);
+  });
+});

@@ -57,3 +57,29 @@ Historical drafts #6–#15 were reviewed for age and branch divergence from main
 | #13 | HaulDirect Driver: independent Firebase identity pilot | `feat/hauldirect-firebase-driver-identity` | `b37d59e06d794a8619c65e9e02776841ed055de0` |
 | #14 | HaulDirect Driver: independent read-only Firebase assignment pilot | `feat/hauldirect-firebase-driver-assignments` | `4fa1569cfb60221fdfbda9fe59be4737698c6c2a` |
 | #15 | HaulDirect dispatch: owner edit pencil and visible appearance settings | `feat/hauldirect-dispatch-edit-settings` | `6c9086ec8b7565db0968ba8ee698fe396862f7a1` |
+
+## Controlled onboarding HTTP wiring (next isolated increment)
+The existing sandbox-only `/api/tenant/pilot` handler now exposes narrowly scoped
+administration and truck registration. These routes use the same disabled-in-production
+gate, distinct sandbox credentials and server-side UID verification. There is no
+public signup or change to the existing operator allowlist.
+
+| Request | Authorized actor | Result |
+| --- | --- | --- |
+| GET /api/tenant/pilot?resource=admin | Platform admin | Registry and capacity (informational) |
+| POST /api/tenant/pilot?resource=admin, action=admit, tenantId, companyName, ownerUid | Platform admin | Transactional tenant and owner membership |
+| POST same resource, action=set-status, tenantId, status | Platform admin | Suspend/reactivate tenant |
+| POST same resource, action=set-limit, limit | Platform admin | Update reviewed carrier cap |
+| POST /api/tenant/pilot?resource=trucks&tenant=<id>, action=register, unitNumber | Tenant owner | Reserve one of five namespaced truck slots |
+
+The admin must first provision and independently confirm the owner's Firebase UID in
+the dedicated sandbox. The endpoint does not create a Firebase Auth identity, send
+a password/setup link, verify an email, or accept passwords. An owner registration
+in this sandbox is not authorization to enter the production dispatch system.
+Driver identity provisioning, dispatcher-managed driver membership, documented
+account activation, tenant-scoped logo/profile, actual production fleet association,
+and all legacy access-path migrations remain blocked until implemented and verified.
+Use synthetic identities only until sandbox access controls and live isolation have
+been tested. Do not add outside company emails to the legacy allowlist.
+No deployment, environment settings, native app source, existing data or Firebase
+rules are changed by this increment.

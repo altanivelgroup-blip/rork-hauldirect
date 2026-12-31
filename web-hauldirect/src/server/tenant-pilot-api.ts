@@ -1,4 +1,4 @@
-import { authorizeTenantUser, readTenantWorkspace, readTenantDraftLoads, createTenantDraftLoad, updateTenantDraftLoad, TenantError } from "@/server/tenant-foundation";
+import { authorizeTenantUser, authorizePlatformAdmin, admitTenant, listTenantRegistry, readCarrierCapacity, setCarrierLimit, setTenantStatus, registerTenantTruck, readTenantWorkspace, readTenantDraftLoads, createTenantDraftLoad, updateTenantDraftLoad, TenantError } from "@/server/tenant-foundation";
 
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"cache-control":"no-store","x-content-type-options":"nosniff"}});
 const bad=(code:string,status=422):never=>{throw new TenantError(code,status);};
@@ -37,6 +37,35 @@ export async function handleTenantPilot(request:Request):Promise<Response> {
     const resource=q.get("resource")??"workspace";
     if([...q.keys()].some(k=>!["tenant","resource","id"].includes(k)) ||
        ["tenant","resource","id"].some(k=>q.getAll(k).length>1)) bad("invalid_query");
+    // Controlled onboarding: no anonymous signup, legacy email allowlist or password handling.
+    // Every administration request must pass the separate sandbox platform UID check.
+    if(resource==="admin") {
+      const admin=await authorizePlatformAdmin(request);
+      if(q.has("tenant") || q.has("id")) return bad("invalid_query");
+      if(request.method==="GET") return json({capacity:await readCarrierCapacity(admin),tenants:await listTenantRegistry(admin)});
+      if(request.method!=="POST") return bad("method_not_allowed",405);
+      const body=await payload(request);
+      if(body.action==="admit") {
+        exact(body,["action","tenantId","companyName","ownerUid"]);
+        return json(await admitTenant(admin,{tenantId:body.tenantId,companyName:body.companyName,ownerUid:body.ownerUid}),201);
+      }
+      if(body.action==="set-status") {
+        exact(body,["action","tenantId","status"]);
+        await setTenantStatus(admin,body.tenantId,body.status);
+        return json({ok:true});
+      }
+      if(body.action==="set-limit") {
+        exact(body,["action","limit"]);
+        return json(await setCarrierLimit(admin,body.limit));
+      }
+      return bad("unknown_action");
+    }
+    if(resource==="trucks" && request.method==="POST" && !q.has("id")) {
+      const body=await payload(request);
+      exact(body,["action","unitNumber"]);
+      if(body.action!=="register") return bad("unknown_action");
+      return json(await registerTenantTruck(actor,tenant,body.unitNumber),201);
+    }
     if(request.method==="GET") {
       if(resource==="workspace" && !q.has("id")) return json(await readTenantWorkspace(actor,tenant));
       if(resource==="draft-loads") return json(await readTenantDraftLoads(actor,tenant,q.has("id")?q.get("id"):undefined));
